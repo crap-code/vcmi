@@ -2,10 +2,9 @@
  * task_arena.h - sequential drop-in replacement for Intel oneTBB
  *
  * Part of the VCMI Nintendo Switch port. There is exactly one execution
- * context (the calling thread), so concurrency is always 1 and the current
- * thread index is always 0. These two values MUST stay consistent: VCMI sizes
- * per-thread buffers by max_concurrency() and indexes them by
- * current_thread_index() (see AI/Nullkiller2/Pathfinding/AINodeStorage.cpp).
+ * context (the calling thread), so concurrency is always 1. No thread is a TBB
+ * worker, so current_thread_index() reports none, as oneTBB does outside an
+ * arena; VCMI only uses it to name threads in the log.
  */
 #pragma once
 
@@ -78,9 +77,9 @@ namespace this_task_arena
 	/// Always 1: there is a single execution context.
 	inline int max_concurrency() { return 1; }
 
-	/// Always 0: the calling thread is the only worker. Consistent with
-	/// max_concurrency() == 1.
-	inline int current_thread_index() { return 0; }
+	/// Negative: the calling thread is not a TBB worker. Returning 0 made every
+	/// thread without a name log as "TBB worker 0".
+	inline int current_thread_index() { return -1; }
 
 	/// oneTBB runs the functor in the current arena; here, directly.
 	template<typename Functor>

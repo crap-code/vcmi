@@ -1,10 +1,16 @@
 /*
  * concurrent_hash_map.h - sequential drop-in replacement for Intel oneTBB
  *
- * Part of the VCMI Nintendo Switch port. Backed by std::unordered_map. Because
- * everything is single-threaded, no locking is required, but the accessor /
- * const_accessor RAII handles are preserved so call sites compile and behave
- * identically.
+ * Part of the VCMI Nintendo Switch port. Backed by std::unordered_map.
+ *
+ * TBB's algorithms run sequentially here, but the game itself is not single-
+ * threaded: the GUI, network, server and AI threads share the game state, and
+ * VCMI relies on this map being thread-safe (CBonusSystemNode fills its bonus
+ * cache from any thread holding a shared game state lock). One reader/writer
+ * lock per map stands in for oneTBB's per-element locks: a const_accessor holds
+ * it shared, an accessor exclusively, until it is released or destroyed. A
+ * thread must not use a map while it holds an accessor of the same map, except
+ * through erase(accessor).
  *
  * The HashCompare type follows the oneTBB convention: it provides hash(key) and
  * equal(a, b). VCMI uses two flavours:
@@ -15,6 +21,8 @@
 #pragma once
 
 #include <cstddef>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <utility>
 
@@ -64,11 +72,26 @@ public:
 
 	concurrent_hash_map() = default;
 
+	concurrent_hash_map(const concurrent_hash_map & other)
+	{
+		std::shared_lock lock(other.myMutex);
+		myMap = other.myMap;
+	}
+
+	concurrent_hash_map & operator=(const concurrent_hash_map & other)
+	{
+		if(this != &other)
+		{
+			std::scoped_lock lock(myMutex, other.myMutex);
+			myMap = other.myMap;
+		}
+		return *this;
+	}
+
 	// --- RAII access handles -------------------------------------------------
-	// In oneTBB these hold a fine-grained reader/writer lock on a bucket. Here
-	// they are just a pointer into the map, but expose the same interface:
-	// operator-> yields a value_type*, empty() reports whether a key is bound,
-	// and release() detaches the handle.
+	// A bound handle points at the element and holds the map's lock: shared for
+	// const_accessor, exclusive for accessor (or for a const_accessor bound by
+	// insert, which needs the exclusive lock to insert).
 
 	class const_accessor
 	{
@@ -76,20 +99,29 @@ public:
 		using value_type = const std::pair<const Key, T>;
 
 		const_accessor() = default;
-		~const_accessor() = default;
+		const_accessor(const const_accessor &) = delete;
+		const_accessor & operator=(const const_accessor &) = delete;
+		~const_accessor() { release(); }
 
 		bool empty() const { return myEntry == nullptr; }
-		void release() { myEntry = nullptr; }
+
+		void release()
+		{
+			myEntry = nullptr;
+			if(mySharedLock.owns_lock())
+				mySharedLock.unlock();
+			if(myUniqueLock.owns_lock())
+				myUniqueLock.unlock();
+		}
 
 		const value_type & operator*() const { return *myEntry; }
 		const value_type * operator->() const { return myEntry; }
 
 	protected:
 		friend class concurrent_hash_map;
-		// Points at a live element inside the underlying map (whose value_type
-		// is std::pair<const Key, T>). const_cast lets the writable accessor
-		// reuse the same storage pointer.
 		std::pair<const Key, T> * myEntry = nullptr;
+		std::shared_lock<std::shared_mutex> mySharedLock;
+		std::unique_lock<std::shared_mutex> myUniqueLock;
 	};
 
 	class accessor : public const_accessor
@@ -102,35 +134,29 @@ public:
 	};
 
 	// --- lookups -------------------------------------------------------------
+	// A handle that finds nothing holds no lock.
 
-	bool find(const_accessor & result, const Key & key)
+	bool find(const_accessor & result, const Key & key) const
 	{
 		result.release();
+		std::shared_lock lock(myMutex);
 		auto it = myMap.find(key);
 		if(it == myMap.end())
 			return false;
-		result.myEntry = &(*it);
+		result.myEntry = const_cast<std::pair<const Key, T> *>(&(*it));
+		result.mySharedLock = std::move(lock);
 		return true;
 	}
 
 	bool find(accessor & result, const Key & key)
 	{
 		result.release();
+		std::unique_lock lock(myMutex);
 		auto it = myMap.find(key);
 		if(it == myMap.end())
 			return false;
 		result.myEntry = &(*it);
-		return true;
-	}
-
-	/// const lookup with no handle, mirroring oneTBB's bool count-style probe.
-	bool find(const_accessor & result, const Key & key) const
-	{
-		result.release();
-		auto it = myMap.find(key);
-		if(it == myMap.end())
-			return false;
-		result.myEntry = const_cast<std::pair<const Key, T> *>(&(*it));
+		result.myUniqueLock = std::move(lock);
 		return true;
 	}
 
@@ -141,43 +167,33 @@ public:
 	bool insert(const_accessor & result, const Key & key)
 	{
 		result.release();
+		std::unique_lock lock(myMutex);
 		auto res = myMap.emplace(key, T());
 		result.myEntry = &(*res.first);
-		return res.second;
-	}
-
-	bool insert(accessor & result, const Key & key)
-	{
-		result.release();
-		auto res = myMap.emplace(key, T());
-		result.myEntry = &(*res.first);
+		result.myUniqueLock = std::move(lock);
 		return res.second;
 	}
 
 	bool insert(const_accessor & result, const value_type & value)
 	{
 		result.release();
+		std::unique_lock lock(myMutex);
 		auto res = myMap.insert(value);
 		result.myEntry = &(*res.first);
-		return res.second;
-	}
-
-	bool insert(accessor & result, const value_type & value)
-	{
-		result.release();
-		auto res = myMap.insert(value);
-		result.myEntry = &(*res.first);
+		result.myUniqueLock = std::move(lock);
 		return res.second;
 	}
 
 	bool insert(const value_type & value)
 	{
+		std::unique_lock lock(myMutex);
 		return myMap.insert(value).second;
 	}
 
 	template<typename... Args>
 	bool emplace(Args &&... args)
 	{
+		std::unique_lock lock(myMutex);
 		return myMap.emplace(std::forward<Args>(args)...).second;
 	}
 
@@ -185,31 +201,60 @@ public:
 
 	bool erase(const Key & key)
 	{
+		std::unique_lock lock(myMutex);
 		return myMap.erase(key) != 0;
 	}
 
+	/// Erases the element the handle is bound to and releases the handle.
 	bool erase(const_accessor & item_accessor)
 	{
 		if(item_accessor.empty())
 			return false;
-		bool erased = myMap.erase(item_accessor->first) != 0;
+		if(item_accessor.myUniqueLock.owns_lock())
+		{
+			bool erased = myMap.erase(item_accessor->first) != 0;
+			item_accessor.release();
+			return erased;
+		}
+		Key key = item_accessor->first;
 		item_accessor.release();
-		return erased;
+		return erase(key);
 	}
 
 	// --- queries -------------------------------------------------------------
 
-	size_type count(const Key & key) const { return myMap.count(key); }
-	size_type size() const { return myMap.size(); }
-	bool empty() const { return myMap.empty(); }
-	void clear() { myMap.clear(); }
+	size_type count(const Key & key) const
+	{
+		std::shared_lock lock(myMutex);
+		return myMap.count(key);
+	}
 
+	size_type size() const
+	{
+		std::shared_lock lock(myMutex);
+		return myMap.size();
+	}
+
+	bool empty() const
+	{
+		std::shared_lock lock(myMutex);
+		return myMap.empty();
+	}
+
+	void clear()
+	{
+		std::unique_lock lock(myMutex);
+		myMap.clear();
+	}
+
+	// Iteration is not thread-safe, as in oneTBB.
 	iterator begin() { return myMap.begin(); }
 	iterator end() { return myMap.end(); }
 	const_iterator begin() const { return myMap.begin(); }
 	const_iterator end() const { return myMap.end(); }
 
 private:
+	mutable std::shared_mutex myMutex;
 	map_type myMap;
 };
 
