@@ -43,7 +43,16 @@ static iconv_t getConversionDescriptor(const std::string & fromEncoding, const s
 
 	// failed opens are cached as well, to avoid retrying an encoding that iconv does not know
 	if(it == cache.descriptors.end())
-        it = cache.descriptors.try_emplace(key, iconv_open(destEncoding.c_str(), fromEncoding.c_str())).first;
+	{
+#ifdef VCMI_SWITCH
+		// libiconv rejects undefined codepoints in H3's single-byte codepages and fails the
+		// whole string; transliterate what it can and drop the rest.
+		const std::string destSpec = destEncoding + "//TRANSLIT//IGNORE";
+#else
+		const std::string & destSpec = destEncoding;
+#endif
+		it = cache.descriptors.try_emplace(key, iconv_open(destSpec.c_str(), fromEncoding.c_str())).first;
+	}
 
 	return it->second;
 }

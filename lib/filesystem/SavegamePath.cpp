@@ -36,7 +36,15 @@ std::string sanitizeMapName(std::string name)
 		static const std::string forbiddenCharacters(R"(\/:*?"<>|)");
 		const bool forbidden = forbiddenCharacters.find(character) != std::string::npos;
 		const bool nonprintable = static_cast<unsigned char>(character) < static_cast<unsigned char>(' ');
+#ifdef VCMI_SWITCH
+		// The SD card's FAT layer crashes on some non-ASCII filename bytes, so keep
+		// Switch save names ASCII-only (a CJK map name would otherwise be written as
+		// a directory and take the console down).
+		const bool nonAscii = static_cast<unsigned char>(character) >= 0x80;
+		return forbidden || nonprintable || nonAscii;
+#else
 		return forbidden || nonprintable;
+#endif
 	};
 	std::replace_if(name.begin(), name.end(), isIllegalCharacter, '_');
 
