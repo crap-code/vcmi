@@ -242,11 +242,6 @@ ScreenHandler::ScreenHandler()
 		SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "AVAudioSessionCategoryAmbient");
 #endif
 
-#ifdef VCMI_SWITCH
-	// Bind face buttons by Nintendo position: A (right) = accept, B (bottom) = cancel.
-	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
-#endif
-
 	if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER))
 	{
 		logGlobal->error("Something was wrong: %s", SDL_GetError());

@@ -316,8 +316,10 @@
 		"battlePreviousAttackDirection" : "leftshoulder",
 		"battleNextAttackDirection" : "rightshoulder",
 		
-		"mouseClickLeft": "x",
-		"mouseClickRight": "y",
+		// Switch build: buttons are mapped by their printed labels, so Y is the left face
+		// button and X the top one; keep left click on the left button as on other pads
+		"mouseClickLeft": "y",
+		"mouseClickRight": "x",
 
 		"adventureNextHero" : "leftshoulder",
 		"battleDefend" : "leftshoulder",

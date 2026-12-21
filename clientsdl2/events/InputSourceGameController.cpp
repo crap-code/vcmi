@@ -29,7 +29,12 @@ namespace
 
 ControllerPrompt::Family controllerPromptFamily(SDL_GameController * controller)
 {
-#if SDL_VERSION_ATLEAST(2,0,12)
+#ifdef VCMI_SWITCH
+	// The Switch controller reports no vendor, so SDL types it as unknown. Its mapping
+	// is set to the printed labels in the constructor, so the prompts use them too.
+	static_cast<void>(controller);
+	return ControllerPrompt::Family::NINTENDO_LABELS;
+#elif SDL_VERSION_ATLEAST(2,0,12)
 	switch(SDL_GameControllerGetType(controller))
 	{
 	case SDL_CONTROLLER_TYPE_PS3:
@@ -84,6 +89,15 @@ InputSourceGameController::InputSourceGameController():
 	configAxisSpeed(settings["input"]["controllerAxisSpeed"].Float()),
 	configAxisScale(settings["input"]["controllerAxisScale"].Float())
 {
+#ifdef VCMI_SWITCH
+	// devkitPro's SDL2 maps the Switch buttons by position (Xbox layout): "a" is the
+	// bottom button, printed B. Map them by their printed labels instead, so A confirms
+	// and B cancels as in every Switch title. b0..b3 are the A, B, X, Y buttons.
+	SDL_GameControllerAddMapping("000038f853776974636820436f6e7400,Switch Controller,"
+		"a:b0,b:b1,x:b2,y:b3,back:b11,start:b10,leftshoulder:b6,rightshoulder:b7,"
+		"lefttrigger:b8,righttrigger:b9,leftstick:b4,rightstick:b5,"
+		"dpup:b13,dpdown:b15,dpleft:b12,dpright:b14,leftx:a0,lefty:a1,rightx:a2,righty:a3,");
+#endif
 	tryOpenAllGameControllers();
 }
 
