@@ -934,7 +934,8 @@ endif()
 if(SWITCH)
 	# Link-time stubs for libnx-missing networking helpers used by boost::asio.
 	target_sources(vcmiMain PRIVATE "${CMAKE_SOURCE_DIR}/switch/compat/switch_net_stubs.c"
-		"${CMAKE_SOURCE_DIR}/switch/compat/switch_save.c")
+		"${CMAKE_SOURCE_DIR}/switch/compat/switch_save.c"
+		"${CMAKE_SOURCE_DIR}/switch/compat/switch_diag.c")
 endif()
 
 target_include_directories(vcmiMain

@@ -73,6 +73,7 @@
 
 #ifdef VCMI_SWITCH
 #include <switch.h>
+#include "../switch/compat/switch_diag.h"
 #endif
 
 #if __MINGW32__
@@ -284,6 +285,32 @@ int main(int argc, char * argv[])
 #endif
 
 	logConfigurator.configureDefault();
+#ifdef VCMI_SWITCH
+	// No CConsoleHandler here, so nothing logged why the app terminated: log the
+	// uncaught exception before aborting, as CConsoleHandler's handler does elsewhere.
+	std::set_terminate([]()
+	{
+		char growth[400];
+		while(vcmiSwitchTakeHeapGrowth(growth, sizeof(growth)))
+			logGlobal->error("%s", growth);
+
+		try
+		{
+			if(auto exception = std::current_exception())
+				std::rethrow_exception(exception);
+			logGlobal->error("Terminating without an active exception");
+		}
+		catch(const std::exception & e)
+		{
+			logGlobal->error("Terminating on an uncaught exception: %s", e.what());
+		}
+		catch(...)
+		{
+			logGlobal->error("Terminating on an uncaught unknown exception");
+		}
+		std::abort();
+	});
+#endif
 	logGlobal->info("Starting client of '%s'", GameConstants::VCMI_PROJECT_NAME_VERSIONED);
 	logGlobal->info("Creating console and configuring logger: %d ms", pomtime.getDiff());
 	logGlobal->info("The log file will be saved to %s", TextOperations::filesystemPathToUtf8(logPath));

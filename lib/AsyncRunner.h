@@ -19,6 +19,11 @@
 #define VCMI_ASYNC_REAL_THREADS
 #endif
 
+#ifdef VCMI_SWITCH
+#include "switch/compat/switch_diag.h"
+#include <tbb/enumerable_thread_specific.h>
+#endif
+
 #ifdef VCMI_ASYNC_REAL_THREADS
 #include <condition_variable>
 #include <deque>
@@ -56,7 +61,23 @@ class AsyncRunner : boost::noncopyable
 
 	static void runTask(const std::function<void()> & task)
 	{
-		task();
+		// As elsewhere, an uncaught exception ends the app: swallowing it would leave the game
+		// waiting forever for a turn that never ends. Switch builds have no terminate handler
+		// that logs the exception (CConsoleHandler is compiled out), so log it here.
+		try
+		{
+			task();
+		}
+		catch(const std::exception & e)
+		{
+			logGlobal->error("Uncaught exception in async task: %s", e.what());
+			std::terminate();
+		}
+		catch(...)
+		{
+			logGlobal->error("Uncaught unknown exception in async task");
+			std::terminate();
+		}
 	}
 
 	void workerLoop()
@@ -154,6 +175,17 @@ public:
 			// At most as many workers as oneTBB's arena would have (see selectArenaSize, at least 4 so
 			// that blocked AI tasks cannot starve the one that unblocks them); more tasks wait in turn
 			const bool startWorker = queuedTasks.size() > idleWorkers && workers.size() < static_cast<size_t>(selectArenaSize());
+#ifdef VCMI_SWITCH
+			// Thread creation fails with ENOMEM whether threads or memory ran out: log both
+			char resources[160];
+			vcmiSwitchResourceSummary(resources, sizeof(resources));
+			logGlobal->info("Queueing an AI task, %d workers (%d idle)%s; %s; per-thread values %d",
+				static_cast<int>(workers.size()), static_cast<int>(idleWorkers), startWorker ? ", starting another" : "",
+				resources, static_cast<int>(tbb::detail::ets_live_values().load()));
+			char growth[400];
+			while(vcmiSwitchTakeHeapGrowth(growth, sizeof(growth)))
+				logGlobal->info("%s", growth);
+#endif
 			if(!startWorker)
 			{
 				taskQueued.notify_one();
@@ -166,6 +198,10 @@ public:
 			}
 			catch(const std::system_error & e)
 			{
+#ifdef VCMI_SWITCH
+				vcmiSwitchResourceSummary(resources, sizeof(resources));
+				logGlobal->error("Cannot start an AI worker thread (%s); %s", e.what(), resources);
+#endif
 				if(!workers.empty())
 				{
 					// The task waits for a busy worker instead of ending the game

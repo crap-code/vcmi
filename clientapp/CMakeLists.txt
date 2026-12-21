@@ -122,6 +122,9 @@ elseif(SWITCH)
 	# executable, not in vcmiMain, so the wrapper is linked whatever the archive order.
 	target_sources(vcmiclient PRIVATE "${CMAKE_SOURCE_DIR}/switch/compat/switch_threads.c")
 	target_link_options(vcmiclient PRIVATE "-Wl,--wrap=pthread_create")
+	# Records what makes the heap grow, for the log, see switch_heap.c
+	target_sources(vcmiclient PRIVATE "${CMAKE_SOURCE_DIR}/switch/compat/switch_heap.c")
+	target_link_options(vcmiclient PRIVATE "-Wl,--wrap=_sbrk_r")
 
 	# Package the Switch homebrew NRO. The bundled engine data (config, the built-in
 	# VCMI mod and scripts) is staged into a romfs directory, NACP metadata is generated
