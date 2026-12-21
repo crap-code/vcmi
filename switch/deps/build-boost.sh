@@ -24,7 +24,8 @@ B2HEADERS="$CMAKESRC/boost"      # full unified header tree, included in the rel
 echo "==== [1/5] Download + extract Boost $BOOST_VER (CMake release archive) ===="
 mkdir -p "$SRCROOT"; cd "$SRCROOT"
 if [ ! -f "boost-$BOOST_VER-cmake.tar.gz" ]; then
-  curl -L --retry 3 -o "boost-$BOOST_VER-cmake.tar.gz" \n    "https://github.com/boostorg/boost/releases/download/boost-$BOOST_VER/boost-$BOOST_VER-cmake.tar.gz"
+  curl -L --retry 3 -o "boost-$BOOST_VER-cmake.tar.gz" \
+    "https://github.com/boostorg/boost/releases/download/boost-$BOOST_VER/boost-$BOOST_VER-cmake.tar.gz"
 fi
 [ -f "$CMAKESRC/CMakeLists.txt" ] || tar xzf "boost-$BOOST_VER-cmake.tar.gz"
 ls "$CMAKESRC/CMakeLists.txt" && echo "superproject root present"
@@ -114,7 +115,9 @@ echo "==== [4/5] Install compiled libs + config ===="
 "$CMAKE" --install "$BUILD" 2>&1 | tail -15
 
 echo "==== [5/5] Overlay FULL unified header tree (covers header-only libs) ===="
-cp -r "$B2HEADERS" "$PREFIX/include/"
+# The CMake release archive has no unified boost/ tree: copy each library's headers
+# (without overwriting the config headers the install step put there).
+for d in $(find "$CMAKESRC/libs" -type d -path "*/include/boost" -not -path "*/test/*"); do cp -rn "$d" "$PREFIX/include/"; done
 echo "boost headers count:"; find "$PREFIX/include/boost" -name '*.hpp' | wc -l
 echo "installed boost static libs:"; ls -1 "$PREFIX/lib/" | grep -i boost || echo "(NONE - build may have failed)"
 echo "DONE"

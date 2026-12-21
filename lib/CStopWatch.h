@@ -16,7 +16,14 @@
 	#define TO_MS_DIVISOR (1000)
 #else
 	#include <ctime>
-	#define TO_MS_DIVISOR (CLOCKS_PER_SEC / 1000)
+	// devkitA64 newlib on Switch: CLOCKS_PER_SEC is 100, and CLOCKS_PER_SEC / 1000 is a
+	// division by zero that GCC compiles into a trap. Scale clock() up to milliseconds
+	// there. Not an #if: glibc's CLOCKS_PER_SEC is a cast the preprocessor cannot evaluate.
+	#define TO_MS_DIVISOR (CLOCKS_PER_SEC >= 1000 ? CLOCKS_PER_SEC / 1000 : 1)
+	#define VCMI_CLOCK_SCALE (CLOCKS_PER_SEC >= 1000 ? 1 : 1000 / CLOCKS_PER_SEC)
+#endif
+#ifndef VCMI_CLOCK_SCALE
+	#define VCMI_CLOCK_SCALE (1)
 #endif
 
 class CStopWatch
@@ -60,7 +67,7 @@ private:
 		getrusage(RUSAGE_SELF, &usage);
 		return static_cast<si64>(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000000 + usage.ru_utime.tv_usec + usage.ru_stime.tv_usec;
 	#else
-		return std::clock();
+		return static_cast<si64>(std::clock()) * VCMI_CLOCK_SCALE;
 	#endif
 	}
 };
