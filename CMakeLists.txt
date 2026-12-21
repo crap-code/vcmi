@@ -786,8 +786,16 @@ if(ENABLE_LAUNCHER OR ENABLE_EDITOR)
 	endif()
 endif()
 
+# Desktop test builds of the Switch port: build with the Switch's TBB shim and its AI
+# thread path (VCMI_SWITCH_SHIM) instead of oneTBB, so they can be tested with the
+# unit tests and sanitizers. Not for playing.
+option(ENABLE_SWITCH_SHIM "Build with the Switch port's TBB shim and AI threads (testing only)" OFF)
+if(ENABLE_SWITCH_SHIM)
+	add_compile_definitions(VCMI_SWITCH_SHIM)
+endif()
+
 if(NOT ENABLE_MINIMAL_LIB)
-	if(SWITCH)
+	if(SWITCH OR ENABLE_SWITCH_SHIM)
 		# Real Intel oneTBB is unavailable on Nintendo Switch. Use the bundled
 		# header-only sequential shim that implements the subset of the TBB API
 		# VCMI uses (parallel_for/reduce, blocked_range, task_arena/group,

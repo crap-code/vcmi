@@ -13,9 +13,18 @@
 #include <tbb/task_group.h>
 #include <tbb/global_control.h>
 
-#ifdef VCMI_SWITCH
+// The Switch runs AI tasks on real threads (see run()); desktop test builds of the
+// Switch port (VCMI_SWITCH_SHIM) take the same path.
+#if defined(VCMI_SWITCH) || defined(VCMI_SWITCH_SHIM)
+#define VCMI_ASYNC_REAL_THREADS
+#endif
+
+#ifdef VCMI_ASYNC_REAL_THREADS
+#include <condition_variable>
+#include <deque>
 #include <functional>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <vector>
 #endif
@@ -27,12 +36,82 @@ class AsyncRunner : boost::noncopyable
 	tbb::task_group taskGroup;
 	tbb::global_control control;
 
-#ifdef VCMI_SWITCH
-	// The Switch TBB shim is sequential; an AI turn blocks on the network thread, so
-	// running it inline would deadlock. AI runners opt into a real (joinable) thread.
+#ifdef VCMI_ASYNC_REAL_THREADS
+	// The Switch TBB shim is sequential; an AI turn blocks on the network thread, so running
+	// it inline would deadlock. AI runners have their own worker threads instead, as oneTBB's
+	// arena does: a worker runs queued tasks and then waits for the next one, and a new worker
+	// starts only when every worker is busy, since an AI runs a few tasks at once and one may
+	// wait for another. Workers live as long as the runner, so their stacks are allocated once,
+	// early, and their per-thread state (such as Lua states) is kept, instead of a thread with
+	// a new stack for every task in a heap that newlib's malloc lets fragment.
 	bool useRealThreads;
-	std::mutex switchMutex;
-	std::vector<std::thread> switchThreads;
+	std::mutex poolMutex;
+	std::condition_variable taskQueued;
+	std::condition_variable allTasksDone;
+	std::deque<std::function<void()>> queuedTasks;
+	std::vector<std::thread> workers;
+	size_t idleWorkers = 0;
+	size_t unfinishedTasks = 0; // queued or running
+	bool stopping = false;
+
+	static void runTask(const std::function<void()> & task)
+	{
+		task();
+	}
+
+	void workerLoop()
+	{
+		std::unique_lock<std::mutex> lock(poolMutex);
+		for(;;)
+		{
+			taskQueued.wait(lock, [this]() { return stopping || !queuedTasks.empty(); });
+			if(queuedTasks.empty())
+				return; // stopping, and nothing left to run
+
+			std::function<void()> task = std::move(queuedTasks.front());
+			queuedTasks.pop_front();
+			--idleWorkers;
+			lock.unlock();
+
+			runTask(task);
+			task = nullptr; // the task's captures go before the lock is taken again
+
+			lock.lock();
+			++idleWorkers;
+			--unfinishedTasks;
+			allTasksDone.notify_all();
+		}
+	}
+
+	bool onWorkerThread() const
+	{
+		for(const auto & worker : workers)
+			if(worker.get_id() == std::this_thread::get_id())
+				return true;
+		return false;
+	}
+
+	void stopWorkers()
+	{
+		{
+			std::lock_guard<std::mutex> lock(poolMutex);
+			stopping = true;
+		}
+		taskQueued.notify_all();
+		for(auto & worker : workers)
+		{
+			if(!worker.joinable())
+				continue;
+			if(worker.get_id() == std::this_thread::get_id())
+			{
+				// Destroyed by its own task: the thread cannot join itself, and libnx cannot detach
+				logGlobal->error("An AI runner is destroyed on its own worker thread; that thread is left unjoined");
+				continue;
+			}
+			worker.join();
+		}
+		workers.clear();
+	}
 #endif
 
 	static int selectArenaSize()
@@ -52,11 +131,11 @@ public:
 	explicit AsyncRunner(bool useRealThreads = false)
 		:arena(selectArenaSize())
 		,control(tbb::global_control::max_allowed_parallelism, selectArenaSize())
-#ifdef VCMI_SWITCH
+#ifdef VCMI_ASYNC_REAL_THREADS
 		,useRealThreads(useRealThreads)
 #endif
 	{
-#ifndef VCMI_SWITCH
+#ifndef VCMI_ASYNC_REAL_THREADS
 		(void)useRealThreads;
 #endif
 	}
@@ -65,12 +144,38 @@ public:
 	template<typename Functor>
 	void run(Functor && f)
 	{
-#ifdef VCMI_SWITCH
+#ifdef VCMI_ASYNC_REAL_THREADS
 		if(useRealThreads)
 		{
 			std::function<void()> work(std::forward<Functor>(f));
-			std::lock_guard<std::mutex> lock(switchMutex);
-			switchThreads.emplace_back([work = std::move(work)]() { try { work(); } catch(...) {} });
+			std::lock_guard<std::mutex> lock(poolMutex);
+			queuedTasks.push_back(std::move(work));
+			++unfinishedTasks;
+			// At most as many workers as oneTBB's arena would have (see selectArenaSize, at least 4 so
+			// that blocked AI tasks cannot starve the one that unblocks them); more tasks wait in turn
+			const bool startWorker = queuedTasks.size() > idleWorkers && workers.size() < static_cast<size_t>(selectArenaSize());
+			if(!startWorker)
+			{
+				taskQueued.notify_one();
+				return;
+			}
+			try
+			{
+				workers.emplace_back([this]() { workerLoop(); });
+				++idleWorkers;
+			}
+			catch(const std::system_error & e)
+			{
+				if(!workers.empty())
+				{
+					// The task waits for a busy worker instead of ending the game
+					taskQueued.notify_one();
+					return;
+				}
+				queuedTasks.pop_back();
+				--unfinishedTasks;
+				throw;
+			}
 			return;
 		}
 #endif
@@ -82,18 +187,14 @@ public:
 	/// Re-entrable - waiting for tasks does not prevent submitting new tasks
 	void wait()
 	{
-#ifdef VCMI_SWITCH
+#ifdef VCMI_ASYNC_REAL_THREADS
 		if(useRealThreads)
 		{
-			std::vector<std::thread> local;
-			{
-				std::lock_guard<std::mutex> lock(switchMutex);
-				local.swap(switchThreads);
-			}
-			for(auto & worker : local)
-			{
-				try { if(worker.joinable()) worker.join(); } catch(...) {}
-			}
+			// Waits for tasks queued meanwhile too, as task_group::wait does. A task waiting for
+			// its own runner would wait for itself: it waits for the other tasks only.
+			std::unique_lock<std::mutex> lock(poolMutex);
+			const size_t ownTask = onWorkerThread() ? 1 : 0;
+			allTasksDone.wait(lock, [this, ownTask]() { return unfinishedTasks <= ownTask; });
 			return;
 		}
 #endif
@@ -103,5 +204,9 @@ public:
 	~AsyncRunner()
 	{
 		wait();
+#ifdef VCMI_ASYNC_REAL_THREADS
+		if(useRealThreads)
+			stopWorkers();
+#endif
 	}
 };

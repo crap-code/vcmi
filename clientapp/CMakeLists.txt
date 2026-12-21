@@ -118,6 +118,11 @@ if(IOS)
 	)
 	install(TARGETS vcmiclient DESTINATION Payload COMPONENT app) # for ipa generation with cpack
 elseif(SWITCH)
+	# Threads get a 4 MiB stack instead of libnx's 128 KiB, see switch_threads.c. In the
+	# executable, not in vcmiMain, so the wrapper is linked whatever the archive order.
+	target_sources(vcmiclient PRIVATE "${CMAKE_SOURCE_DIR}/switch/compat/switch_threads.c")
+	target_link_options(vcmiclient PRIVATE "-Wl,--wrap=pthread_create")
+
 	# Package the Switch homebrew NRO. The bundled engine data (config, the built-in
 	# VCMI mod and scripts) is staged into a romfs directory, NACP metadata is generated
 	# and elf2nro produces vcmiclient.nro next to the linked .elf.
