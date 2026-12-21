@@ -19,6 +19,7 @@
 #include "../json/JsonNode.h"
 #include "../CConfigHandler.h"
 #include "../texts/Languages.h"
+#include "../VCMIDirs.h"
 
 static std::string getModDirectory(const TModID & modName)
 {
@@ -338,8 +339,11 @@ std::vector<TModID> ModsPresetState::getActiveMods() const
 
 void ModsPresetState::saveConfigurationState() const
 {
-	std::fstream file(CResourceHandler::get("config")->getResourceName(ResourcePath(settingsPath))->c_str(), std::ofstream::out | std::ofstream::trunc);
-	file << modConfig.toCompactString();
+	{
+		std::fstream file(CResourceHandler::get("config")->getResourceName(ResourcePath(settingsPath))->c_str(), std::ofstream::out | std::ofstream::trunc);
+		file << modConfig.toCompactString();
+	}
+	VCMIDirs::commitUserData();
 }
 
 void ModsPresetState::createNewPreset(const std::string & presetName)

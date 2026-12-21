@@ -935,6 +935,7 @@ void ApplyOnServerNetPackVisitor::visitLobbyDelete(LobbyDelete & pack)
 {
 	for(const auto & file : pack.files)
 		deleteFile(file);
+	VCMIDirs::commitUserData();
 
 	LobbyScenarioList reply;
 	reply.list = ScenarioListBuilder(srv.lastScenarioListRequest->type, srv.lastScenarioListRequest->loadMode).build(srv.lastScenarioListRequest->folder);

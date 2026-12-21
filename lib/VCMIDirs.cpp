@@ -17,6 +17,8 @@
 #include "iOS_utils.h"
 #elif defined(VCMI_ANDROID)
 #include "CAndroidVMHelper.h"
+#elif defined(VCMI_SWITCH)
+#include "../switch/compat/switch_save.h"
 #endif
 
 namespace bfs = boost::filesystem;
@@ -424,27 +426,41 @@ public:
 	std::vector<bfs::path> dataPaths() const override;
 
 	bfs::path binaryPath() const override;
+
+	void init() override;
 };
 
-// Writable storage is on the SD card ("sdmc:"); bundled data ships in the read-only
-// NRO romfs ("romfs:"). The cache/log must stay OUT of userDataPath(): that dir is
-// scanned recursively at startup and libnx's FAT returns EIO when stat-ing the live
-// log file, which would abort the scan. Keep it in an unscanned sibling directory.
-bfs::path VCMIDirsSwitch::userDataPath() const { return "sdmc:/switch/vcmi"; }
+// Writable data: as an installed title (NSP) the title's own device save data ("save:/"),
+// so nothing has to be copied to the SD card; as an NRO the SD card ("sdmc:/switch/vcmi").
+// Read-only data ships in "romfs:/": the bundled engine data, and in the NSP build also
+// the Heroes III Data/Maps/Mp3. The cache/log must stay OUT of userDataPath(): that dir
+// is scanned recursively at startup and libnx's FAT returns EIO when stat-ing the live
+// log file, which would abort the scan; on save data it would also fill the journal.
+bfs::path VCMIDirsSwitch::userDataPath() const
+{
+	static const bool inSaveData = vcmiSwitchSaveMount();
+	return inSaveData ? VCMI_SWITCH_SAVE_DEVICE ":/" : "sdmc:/switch/vcmi";
+}
 bfs::path VCMIDirsSwitch::userCachePath() const { return "sdmc:/switch/vcmi-cache"; }
 bfs::path VCMIDirsSwitch::userConfigPath() const { return userDataPath() / "config"; }
 
 std::vector<bfs::path> VCMIDirsSwitch::dataPaths() const
 {
 	// Order matters: later entries have higher priority in VCMI's virtual filesystem,
-	// so user-provided content on the SD card overrides the bundled romfs data.
+	// so user-provided content overrides the bundled romfs data.
 	return {
-		binaryPath(),   // romfs:/ - bundled config, Mods/VCMI, scripts (read-only)
-		userDataPath(), // sdmc:/switch/vcmi - user's Heroes III data, extra mods, saves
+		binaryPath(),   // romfs:/ - bundled config, Mods/VCMI, scripts (+ H3 data in the NSP)
+		userDataPath(), // save:/ or sdmc:/switch/vcmi - user's data, extra mods, saves
 	};
 }
 
 bfs::path VCMIDirsSwitch::binaryPath() const { return "romfs:/"; }
+
+void VCMIDirsSwitch::init()
+{
+	IVCMIDirsUNIX::init();
+	vcmiSwitchSaveCommit(); // keep the directories init() just created
+}
 
 #elif defined(VCMI_PORTMASTER)
 class VCMIDirsPM : public IVCMIDirsUNIX
@@ -638,6 +654,13 @@ namespace VCMIDirs
 		static std::once_flag flag;
 		std::call_once(flag, [] { singleton.init(); });
 		return singleton;
+	}
+
+	void commitUserData()
+	{
+		#ifdef VCMI_SWITCH
+			vcmiSwitchSaveCommit();
+		#endif
 	}
 
 	const std::string & appIdentifier()

@@ -122,6 +122,35 @@ static void prog_help(const po::options_description &opts)
 }
 
 #ifdef VCMI_SWITCH
+// As a standalone NSO, libnx would claim all but 2 MiB of application memory for the
+// heap, leaving am nothing to set the application up with (2128-0007 at launch).
+// Leave 96 MiB free, as the homebrew loader does. Under hbloader the heap is given.
+extern "C" void __libnx_initheap(void)
+{
+	void *addr = nullptr;
+	u64 size = 0;
+	if(envHasHeapOverride())
+	{
+		addr = envGetHeapOverrideAddr();
+		size = envGetHeapOverrideSize();
+	}
+	else
+	{
+		u64 total = 0, used = 0;
+		svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
+		svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
+		if(total > used + 0x200000)
+			size = (total - used - 0x200000) & ~0x1FFFFFULL;
+		if(size > 0x6000000)
+			size -= 0x6000000;
+		if(R_FAILED(svcSetHeapSize(&addr, size)) || !addr)
+			diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_HeapAllocFailed));
+	}
+	extern char *fake_heap_start;
+	extern char *fake_heap_end;
+	fake_heap_start = (char *)addr;
+	fake_heap_end = (char *)addr + size;
+}
 // Boost the CPU clock during the CPU-bound startup loading, restored once the main menu
 // is active. No-op unless the NRO runs in application (title-takeover) mode.
 static void switchSetCpuBoost(bool enable)

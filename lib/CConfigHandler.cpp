@@ -105,8 +105,11 @@ void SettingsStorage::invalidateNode(const std::vector<std::string> &changedPath
 	if(!schema.isNull())
 		JsonUtils::minimize(savedConf, schema);
 
-	std::fstream file(CResourceHandler::get("config")->getResourceName(JsonPath::builtin(dataFilename))->c_str(), std::ofstream::out | std::ofstream::trunc);
-	file << savedConf.toString();
+	{
+		std::fstream file(CResourceHandler::get("config")->getResourceName(JsonPath::builtin(dataFilename))->c_str(), std::ofstream::out | std::ofstream::trunc);
+		file << savedConf.toString();
+	}
+	VCMIDirs::commitUserData();
 }
 
 JsonNode & SettingsStorage::getNode(const std::vector<std::string> & path)

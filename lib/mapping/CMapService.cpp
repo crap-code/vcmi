@@ -30,6 +30,7 @@
 
 #include "MapFormatH3M.h"
 #include "MapFormatJson.h"
+#include "../VCMIDirs.h"
 #include "../callback/EditorCallback.h"
 
 
@@ -155,6 +156,7 @@ void CMapService::saveMap(const std::unique_ptr<CMap> & map, boost::filesystem::
 		tmp.flush();
 		tmp.close();
 	}
+	VCMIDirs::commitUserData();
 }
 
 std::unique_ptr<CInputStream> CMapService::getStreamFromFS(const ResourcePath & name)

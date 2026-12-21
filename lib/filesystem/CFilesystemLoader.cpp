@@ -14,6 +14,7 @@
 
 #include "../ExceptionsCommon.h"
 #include "../texts/TextOperations.h"
+#include "../VCMIDirs.h"
 
 CFilesystemLoader::CFilesystemLoader(std::string _mountPoint, boost::filesystem::path baseDirectory, size_t depth, bool initial):
 	baseDirectory(std::move(baseDirectory)),
@@ -116,10 +117,13 @@ bool CFilesystemLoader::createResource(const std::string & requestedFilename, bo
 		boost::filesystem::create_directories(p.parent_path());
 
 		// create file, if not exists
-		std::ofstream file((baseDirectory / filePath).c_str(), std::ofstream::binary);
+		{
+			std::ofstream file((baseDirectory / filePath).c_str(), std::ofstream::binary);
 
-		if (!file.is_open())
-			return false;
+			if (!file.is_open())
+				return false;
+		}
+		VCMIDirs::commitUserData();
 	}
 	fileList[resID] = filePath;
 	return true;

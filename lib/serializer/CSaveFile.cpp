@@ -9,6 +9,7 @@
  */
 #include "StdInc.h"
 #include "CSaveFile.h"
+#include "../VCMIDirs.h"
 
 #include "../texts/TextOperations.h"
 
@@ -55,14 +56,17 @@ void CSaveFile::write(const boost::filesystem::path & fileName)
 	if(chunksWritten != SaveFileFormat::CHUNK_ORDER.size())
 		throw std::logic_error("Attempt to write incomplete saved game!");
 
-	std::ofstream sfile(fileName.c_str(), std::ios::out | std::ios::binary);
+	{
+		std::ofstream sfile(fileName.c_str(), std::ios::out | std::ios::binary);
 
-	sfile.exceptions(std::ifstream::failbit | std::ifstream::badbit); //we throw a lot anyway
+		sfile.exceptions(std::ifstream::failbit | std::ifstream::badbit); //we throw a lot anyway
 
-	if(!sfile)
-		throw std::runtime_error("Error: cannot open file '" + TextOperations::filesystemPathToUtf8(fileName) + "' for writing!");
+		if(!sfile)
+			throw std::runtime_error("Error: cannot open file '" + TextOperations::filesystemPathToUtf8(fileName) + "' for writing!");
 
-	sfile.write(reinterpret_cast<const char *>(saveData.data()), saveData.size());
-	sfile.close(); // reports buffered data that could not be written, e.g. if disk is full
-	logGlobal->info("Saved game written: %d bytes", saveData.size());
+		sfile.write(reinterpret_cast<const char *>(saveData.data()), saveData.size());
+		sfile.close(); // reports buffered data that could not be written, e.g. if disk is full
+		logGlobal->info("Saved game written: %d bytes", saveData.size());
+	}
+	VCMIDirs::commitUserData();
 }

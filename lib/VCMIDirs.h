@@ -60,6 +60,10 @@ namespace VCMIDirs
 {
 	extern DLL_LINKAGE const IVCMIDirs & get();
 
+	// Makes writes to the user data directory durable. Needed on Nintendo Switch, where
+	// user data can live in save data that only persists once committed; no-op elsewhere.
+	DLL_LINKAGE void commitUserData();
+
 	/// Application ID as known to the OS: package name on Android, desktop file name on Linux
 	extern DLL_LINKAGE const std::string & appIdentifier();
 }
