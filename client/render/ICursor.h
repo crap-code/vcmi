@@ -23,5 +23,7 @@ public:
 	virtual void render() = 0;
 	virtual void update() = 0;
 	virtual void setVisible( bool on) = 0;
+	/// Grows whenever the cursor drawn into the frame changes. Zero for a cursor that the system draws
+	virtual uint32_t getChangeCount() const { return 0; }
 };
 

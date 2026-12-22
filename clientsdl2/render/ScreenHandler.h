@@ -44,6 +44,17 @@ class ScreenHandler final : public IScreenHandler
 	EUpscalingFilter upscalingFilter = EUpscalingFilter::AUTO;
 	ColorScheme colorScheme = ColorScheme::NONE;
 
+	/// Copy of the screen as uploaded to screenTexture, so that only the rows that changed are uploaded again
+	std::vector<uint8_t> uploadedScreen;
+	/// screenTexture changed since the last present
+	bool textureChanged = true;
+	Point lastCursorPosition;
+	uint32_t presentedCursorChanges = 0;
+	std::chrono::steady_clock::time_point lastPresent;
+
+	/// Copies the rows that changed since the last call into uploadedScreen and returns them as bands of first row and row count
+	std::vector<std::pair<int, int>> takeChangedRows();
+
 	/// Dimensions of target surfaces/textures, this value is what game logic views as screen size
 	Point getPreferredLogicalResolution() const;
 

@@ -30,6 +30,26 @@ class FramerateManager
 
 	bool vsyncEnabled;
 
+	/// Frames that change little of the screen are rendered at half of the target frame rate
+	bool adaptive;
+	/// Full frame rate is kept until this time, after a frame that changed much of the screen
+	TimePoint fullRateUntil;
+	bool previousLargeChange = false;
+	bool framePresented = true;
+
+	struct Statistics
+	{
+		int frames = 0;
+		int presented = 0;
+		int reduced = 0;
+		int64_t changedRows = 0;
+		int64_t totalRows = 0;
+	};
+	Statistics statistics;
+	TimePoint statisticsStart;
+
+	void logStatistics(TimePoint now);
+
 public:
 	FramerateManager(int targetFramerate);
 
@@ -39,6 +59,14 @@ public:
 
 	/// Marks a frame that was not rendered, so its time is not passed to animations
 	void skipFrame();
+
+	/// Rows of the screen that changed in this frame. A large change keeps the full frame rate for a while
+	void reportScreenChange(int changedRows, int totalRows);
+
+	/// Whether this frame was presented. Vsync paces only a frame that was presented
+	void reportPresent(bool presented);
+	/// The cursor moved: it is drawn at the full frame rate, as it moves in steps at the reduced one
+	void reportCursorMove();
 
 	/// returns duration of last frame in seconds
 	ui32 getElapsedMilliseconds() const;

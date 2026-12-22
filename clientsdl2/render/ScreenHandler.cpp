@@ -20,6 +20,7 @@
 #include "CServerHandler.h"
 #include "GameChatHandler.h"
 #include "gui/CursorHandler.h"
+#include "gui/FramerateManager.h"
 #include "gui/WindowHandler.h"
 #include "Canvas.h"
 #include "SDLImage.h"
@@ -480,6 +481,8 @@ void ScreenHandler::initializeScreenBuffers()
 	}
 	//No blending for screen itself. Required for proper cursor rendering.
 	SDL_SetSurfaceBlendMode(screen, SDL_BLENDMODE_NONE);
+	// a new texture has no content, so the next frame is uploaded whole
+	uploadedScreen.clear();
 
 	screenTexture = SDL_CreateTexture(mainRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, logicalSize.x, logicalSize.y);
 
@@ -732,11 +735,62 @@ Canvas ScreenHandler::createOffscreenCanvas(const Point & size) const
 	return Canvas(size, CanvasScalingPolicy::AUTO);
 }
 
+std::vector<std::pair<int, int>> ScreenHandler::takeChangedRows()
+{
+	// rows this close together are uploaded in one band, since each upload has a fixed cost
+	constexpr int maxGap = 16;
+	constexpr size_t maxBands = 8;
+
+	const size_t pitch = screen->pitch;
+	const auto * pixels = static_cast<const uint8_t *>(screen->pixels);
+	std::vector<std::pair<int, int>> bands;
+
+	if(uploadedScreen.size() != pitch * screen->h)
+	{
+		uploadedScreen.assign(pixels, pixels + pitch * screen->h);
+		bands.emplace_back(0, screen->h);
+		return bands;
+	}
+
+	for(int y = 0; y < screen->h; ++y)
+	{
+		const size_t offset = y * pitch;
+		if(std::memcmp(pixels + offset, uploadedScreen.data() + offset, pitch) == 0)
+			continue;
+
+		std::memcpy(uploadedScreen.data() + offset, pixels + offset, pitch);
+		if(!bands.empty() && y - (bands.back().first + bands.back().second) <= maxGap)
+			bands.back().second = y + 1 - bands.back().first;
+		else
+			bands.emplace_back(y, 1);
+	}
+
+	if(bands.size() > maxBands)
+		bands = {{bands.front().first, bands.back().first + bands.back().second - bands.front().first}};
+	return bands;
+}
+
 void ScreenHandler::updateScreenTexture()
 {
+	const auto bands = takeChangedRows();
+	int changedRows = 0;
+	for(const auto & band : bands)
+		changedRows += band.second;
+	ENGINE->framerate().reportScreenChange(changedRows, screen->h);
+
+	if(bands.empty())
+		return;
+	textureChanged = true;
+
 	if(colorScheme == ColorScheme::NONE)
 	{
-		SDL_UpdateTexture(screenTexture, nullptr, screen->pixels, screen->pitch);
+		// with an OpenGL renderer, the driver stages each upload in a buffer as large as the uploaded rows
+		const auto * pixels = static_cast<const uint8_t *>(screen->pixels);
+		for(const auto & [firstRow, rows] : bands)
+		{
+			const SDL_Rect rect{0, firstRow, screen->w, rows};
+			SDL_UpdateTexture(screenTexture, &rect, pixels + firstRow * screen->pitch, screen->pitch);
+		}
 		return;
 	}
 
@@ -751,10 +805,31 @@ void ScreenHandler::updateScreenTexture()
 
 void ScreenHandler::presentScreenTexture()
 {
+	// the window keeps showing the last present; it is still repeated now and then in case the system dropped it
+	constexpr auto maxPresentInterval = std::chrono::seconds(1);
+
+	const auto now = std::chrono::steady_clock::now();
+	const uint32_t cursorChanges = ENGINE->cursor().getChangeCount();
+	// movement only: an animated cursor, such as the hourglass during AI turns, changes all the time
+	const Point cursorPosition = ENGINE->getCursorPosition();
+	if(cursorPosition != lastCursorPosition)
+		ENGINE->framerate().reportCursorMove();
+	lastCursorPosition = cursorPosition;
+	if(!textureChanged && cursorChanges == presentedCursorChanges && now - lastPresent < maxPresentInterval)
+	{
+		ENGINE->framerate().reportPresent(false);
+		return;
+	}
+
 	SDL_RenderClear(mainRenderer);
 	SDL_RenderCopy(mainRenderer, screenTexture, nullptr, nullptr);
 	ENGINE->cursor().render();
 	SDL_RenderPresent(mainRenderer);
+
+	textureChanged = false;
+	presentedCursorChanges = cursorChanges;
+	lastPresent = now;
+	ENGINE->framerate().reportPresent(true);
 }
 
 std::vector<Point> ScreenHandler::getSupportedResolutions() const

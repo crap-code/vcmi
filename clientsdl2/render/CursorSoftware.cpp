@@ -79,16 +79,26 @@ void CursorSoftware::setImage(std::shared_ptr<IImage> image, const Point & pivot
 	cursorImage = image;
 	pivot = pivotOffset;
 	needUpdate = true;
+	++changeCount;
 }
 
 void CursorSoftware::setCursorPosition( const Point & newPos )
 {
+	if(pos != newPos)
+		++changeCount;
 	pos = newPos;
 }
 
 void CursorSoftware::setVisible(bool on)
 {
+	if(visible != on)
+		++changeCount;
 	visible = on;
+}
+
+uint32_t CursorSoftware::getChangeCount() const
+{
+	return changeCount;
 }
 
 CursorSoftware::CursorSoftware():

@@ -299,6 +299,12 @@ void CursorHandler::applyCursorImage()
 	cursorImageUpdatePending = false;
 }
 
+uint32_t CursorHandler::getChangeCount() const
+{
+	// a hidden cursor is not drawn, so showing it again changes the frame
+	return cursor->getChangeCount() * 2 + (showing ? 1 : 0);
+}
+
 void CursorHandler::render()
 {
 	if(!showing)

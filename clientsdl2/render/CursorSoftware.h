@@ -28,6 +28,7 @@ class CursorSoftware : public ICursor
 	Point pivot;
 	bool needUpdate;
 	bool visible;
+	uint32_t changeCount = 0;
 
 	void createTexture(const Point & dimensions);
 	void updateTexture();
@@ -40,5 +41,6 @@ public:
 	void render() override;
 	void update() override;
 	void setVisible( bool on) override;
+	uint32_t getChangeCount() const override;
 };
 

@@ -203,6 +203,7 @@
 				"displayIndex",
 				"performanceOverlay",
 				"targetfps",
+				"adaptiveFramerate",
 				"vsync",
 				"fontsType",
 				"cursorScalingFactor",
@@ -279,6 +280,10 @@
 				"targetfps" : {
 					"type" : "number",
 					"default" : 60
+				},
+				"adaptiveFramerate" : {
+					"type" : "boolean",
+					"default" : true
 				},
 				"vsync" : {
 					"type" : "boolean",
