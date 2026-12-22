@@ -182,6 +182,9 @@ public:
 			logGlobal->info("Queueing an AI task, %d workers (%d idle)%s; %s; per-thread values %d",
 				static_cast<int>(workers.size()), static_cast<int>(idleWorkers), startWorker ? ", starting another" : "",
 				resources, static_cast<int>(tbb::detail::ets_live_values().load()));
+			char largeBlocks[160];
+			vcmiSwitchLargeBlockSummary(largeBlocks, sizeof(largeBlocks));
+			logGlobal->info("%s", largeBlocks);
 			char growth[400];
 			while(vcmiSwitchTakeHeapGrowth(growth, sizeof(growth)))
 				logGlobal->info("%s", growth);

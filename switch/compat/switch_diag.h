@@ -13,6 +13,10 @@ void vcmiSwitchResourceSummary(char * out, size_t size);
 // for the log. Returns 0 when there is none. Defined in the executable only.
 int vcmiSwitchTakeHeapGrowth(char * out, size_t size);
 
+// Writes how often large aligned blocks were reused (see switch_large_blocks.c), for the
+// log. Defined in the executable only.
+void vcmiSwitchLargeBlockSummary(char * out, size_t size);
+
 #ifdef __cplusplus
 }
 #endif
