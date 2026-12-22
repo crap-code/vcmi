@@ -310,6 +310,11 @@ bool CursorHandler::isShowing() const
 	return showing;
 }
 
+const std::string & CursorHandler::getCursorID() const
+{
+	return currentCursorID;
+}
+
 void CursorHandler::render()
 {
 	if(!showing)

@@ -82,6 +82,8 @@ public:
 	std::vector<EShortcut> translateControllerShortcuts(std::vector<EShortcut> shortcuts);
 	/// Whether a left click at the cursor would reach an element other than a window background
 	bool isClickableAtCursor() const;
+	/// The smallest clickable element at the cursor that is no larger than maxSize, such as a button or a slot
+	const AEventsReceiver * findSmallClickableAtCursor(const Point & maxSize) const;
 
 	/// Key events (to get keyname of pressed key)
 	void dispatchKeyPressed(const std::string & keyName);

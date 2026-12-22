@@ -172,6 +172,8 @@ public:
 
 	void render();
 	bool isShowing() const;
+	/// Name of the cursor shown, as in config/cursors.json, e.g. mapTurn1Attack
+	const std::string & getCursorID() const;
 	/// Grows whenever the cursor drawn into the frame changes, see ICursor::getChangeCount
 	uint32_t getChangeCount() const;
 	void update();

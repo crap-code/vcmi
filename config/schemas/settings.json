@@ -358,6 +358,7 @@
 				"controllerAxisFullZone",
 				"controllerAxisSpeed",
 				"controllerAxisScale",
+				"controllerCursorFriction",
 				"handleBackRightMouseButton"
 			],
 			"properties" : {
@@ -403,11 +404,18 @@
 				},
 				"controllerAxisSpeed" : {
 					"type" : "number",
-					"default" : 1000
+					"default" : 1000,
+					"defaultSwitch" : 900
+				},
+				"controllerCursorFriction" : {
+					"type" : "number",
+					"default" : 1,
+					"defaultSwitch" : 0.25
 				},
 				"controllerAxisScale" : {
 					"type" : "number",
-					"default" : 2
+					"default" : 2,
+					"defaultSwitch" : 2.5
 				},
 				"handleBackRightMouseButton" : {
 					"type" : "boolean",

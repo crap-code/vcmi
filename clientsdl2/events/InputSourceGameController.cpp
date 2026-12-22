@@ -87,7 +87,8 @@ InputSourceGameController::InputSourceGameController():
 	configAxisDeadZone(settings["input"]["controllerAxisDeadZone"].Float()),
 	configAxisFullZone(settings["input"]["controllerAxisFullZone"].Float()),
 	configAxisSpeed(settings["input"]["controllerAxisSpeed"].Float()),
-	configAxisScale(settings["input"]["controllerAxisScale"].Float())
+	configAxisScale(settings["input"]["controllerAxisScale"].Float()),
+	configCursorFriction(settings["input"]["controllerCursorFriction"].Float())
 {
 #ifdef VCMI_SWITCH
 	// devkitPro's SDL2 maps the Switch buttons by position (Xbox layout): "a" is the
@@ -361,9 +362,66 @@ static double scaleAxis(double value, double power)
 		return -std::pow(-value, power);
 }
 
+uintptr_t InputSourceGameController::cursorTarget() const
+{
+	// the adventure map shows what a click would do with the cursor; the target is that action on a tile
+	const auto & cursor = ENGINE->cursor().getCursorID();
+	for(const char * action : {"Attack", "Exchange", "Visit", "mapHero", "mapTown", "Teleport", "ScuttleBoat"})
+		if(cursor.find(action) != std::string::npos)
+		{
+			const Point tile = ENGINE->getCursorPosition() / 32;
+			return (std::hash<std::string>{}(cursor) * 31 + (tile.x << 16) + tile.y) | 1;
+		}
+	// buttons, slots and list items, but not the map or the battlefield
+	return reinterpret_cast<uintptr_t>(ENGINE->events().findSmallClickableAtCursor(Point(200, 200)));
+}
+
+double InputSourceGameController::cursorFrictionFactor()
+{
+	// Reaching a new target brakes for a moment, then the speed returns, so that holding the stick moves on.
+	// After a brake the next target only brakes once the stick was eased or the cooldown passed, so that
+	// a menu full of targets, such as a town's, is crossed at full speed
+	constexpr double holdMs = 150;
+	constexpr double rampMs = 250;
+	constexpr auto cooldown = std::chrono::milliseconds(600);
+
+	const double deflection = std::sqrt(cursorAxisValueX * cursorAxisValueX + cursorAxisValueY * cursorAxisValueY);
+	if(deflection < 0.5)
+		easedSinceBrake = true;
+
+	const auto now = std::chrono::steady_clock::now();
+	const uintptr_t target = cursorTarget();
+	if(target != currentCursorTarget)
+	{
+		currentCursorTarget = target;
+		if(target && (easedSinceBrake || now - brakeStart > cooldown))
+		{
+			brakeStart = now;
+			braking = true;
+			easedSinceBrake = false;
+		}
+	}
+	if(!braking || !currentCursorTarget)
+		return 1;
+
+	const double elapsedMs = std::chrono::duration<double, std::milli>(now - brakeStart).count();
+	if(elapsedMs < holdMs)
+		return configCursorFriction;
+	if(elapsedMs < holdMs + rampMs)
+		return configCursorFriction + (1 - configCursorFriction) * (elapsedMs - holdMs) / rampMs;
+	braking = false;
+	return 1;
+}
+
 void InputSourceGameController::handleCursorUpdate(int32_t deltaTimeMs)
 {
 	float deltaTimeSeconds = static_cast<float>(deltaTimeMs) / 1000;
+
+	const bool moving = !vstd::isAlmostZero(cursorAxisValueX) || !vstd::isAlmostZero(cursorAxisValueY);
+	if(!moving)
+		easedSinceBrake = true;
+	else if(configCursorFriction < 1)
+		deltaTimeSeconds *= cursorFrictionFactor();
 
 	if(vstd::isAlmostZero(cursorAxisValueX))
 		cursorPlanDisX = 0;

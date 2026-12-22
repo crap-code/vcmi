@@ -210,6 +210,20 @@ std::vector<EShortcut> EventDispatcher::translateControllerShortcuts(std::vector
 	return shortcuts;
 }
 
+const AEventsReceiver * EventDispatcher::findSmallClickableAtCursor(const Point & maxSize) const
+{
+	const Point cursor = ENGINE->getCursorPosition();
+	const AEventsReceiver * found = nullptr;
+	for(const auto * receiver : lclickable)
+	{
+		const Rect area = receiver->getPosition();
+		if(area.w <= maxSize.x && area.h <= maxSize.y && receiver->receiveEvent(cursor, AEventsReceiver::LCLICK)
+			&& (!found || area.w * area.h < found->getPosition().w * found->getPosition().h))
+			found = receiver;
+	}
+	return found;
+}
+
 bool EventDispatcher::isClickableAtCursor() const
 {
 	const Point cursor = ENGINE->getCursorPosition();

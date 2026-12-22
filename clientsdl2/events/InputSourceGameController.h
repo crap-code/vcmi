@@ -45,6 +45,16 @@ class InputSourceGameController
 	const double configAxisFullZone;
 	const double configAxisSpeed;
 	const double configAxisScale;
+	const double configCursorFriction;
+
+	/// What the stick cursor is over that a click would act on, or 0
+	uintptr_t cursorTarget() const;
+	/// Speed factor of the stick cursor: a short brake on reaching a new target
+	double cursorFrictionFactor();
+	uintptr_t currentCursorTarget = 0;
+	std::chrono::steady_clock::time_point brakeStart;
+	bool braking = false;
+	bool easedSinceBrake = true;
 
 	void openGameController(int index);
 	int getJoystickIndex(SDL_GameController * controller);
