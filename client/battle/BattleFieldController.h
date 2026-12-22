@@ -48,6 +48,8 @@ class BattleFieldController : public CIntObject
 	void controllerInputCanceled() override;
 	void focusHex(BattleHex hex);
 	void moveControllerFocus();
+	/// Switches to the cursor and places it on the buttons below the battlefield
+	void enterCursorModeAtButtons(int x);
 	void moveControllerUnitFocus();
 	bool hasControllerAttackDirections() const;
 	bool cycleControllerAttackDirection(int step);

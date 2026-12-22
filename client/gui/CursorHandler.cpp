@@ -305,6 +305,11 @@ uint32_t CursorHandler::getChangeCount() const
 	return cursor->getChangeCount() * 2 + (showing ? 1 : 0);
 }
 
+bool CursorHandler::isShowing() const
+{
+	return showing;
+}
+
 void CursorHandler::render()
 {
 	if(!showing)

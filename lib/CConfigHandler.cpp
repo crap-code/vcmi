@@ -62,6 +62,26 @@ SettingsStorage::~SettingsStorage()
 		listener->terminate();
 }
 
+namespace
+{
+/// Values of config that differ from defaults, or null if there are none
+JsonNode differenceFrom(const JsonNode & config, const JsonNode & defaults)
+{
+	if(!config.isStruct() || !defaults.isStruct())
+		return config == defaults ? JsonNode() : config;
+
+	JsonNode result;
+	for(const auto & [key, value] : config.Struct())
+	{
+		const auto found = defaults.Struct().find(key);
+		JsonNode difference = found == defaults.Struct().end() ? value : differenceFrom(value, found->second);
+		if(!difference.isNull())
+			result[key] = difference;
+	}
+	return result;
+}
+}
+
 void SettingsStorage::init(const std::string & dataFilename, const std::string & schemaName)
 {
 	this->dataFilename = dataFilename;
@@ -72,6 +92,7 @@ void SettingsStorage::init(const std::string & dataFilename, const std::string &
 
 	// default values shipped with the game, if any
 	config = JsonUtils::assembleFromFiles(confName.getOriginalName());
+	defaults = config;
 
 	if (userConfigs->existsResource(confName))
 	{
@@ -104,6 +125,13 @@ void SettingsStorage::invalidateNode(const std::vector<std::string> &changedPath
 	savedConf.Struct().erase("session");
 	if(!schema.isNull())
 		JsonUtils::minimize(savedConf, schema);
+	else
+	{
+		// a full copy would override the defaults of later versions, e.g. new key bindings
+		savedConf = differenceFrom(savedConf, defaults);
+		if(savedConf.isNull())
+			savedConf.Struct();
+	}
 
 	{
 		std::fstream file(CResourceHandler::get("config")->getResourceName(JsonPath::builtin(dataFilename))->c_str(), std::ofstream::out | std::ofstream::trunc);

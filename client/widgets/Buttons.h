@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../gui/CIntObject.h"
+#include "ControllerPrompt.h"
 #include "render/EFont.h"
 #include "../../lib/FunctionList.h"
 #include "../../lib/filesystem/ResourcePath.h"
@@ -77,7 +78,14 @@ class CButton : public ButtonBase
 	bool hoverable; //if true, button will be highlighted when hovered (e.g. main menu)
 	bool soundDisabled;
 
+	ControllerPrompt::Renderer promptRenderer;
+	/// Draws the controller button bound to the shortcut of this button on its corner, while a controller is in use
+	void showControllerPrompt(Canvas & to);
+
 protected:
+	/// False for a button that shows its controller prompt itself
+	bool showsControllerPrompt = true;
+
 	void onButtonClicked(); // calls callback
 
 	// plays click sound, either on press or on release - depending on input mode

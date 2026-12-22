@@ -12,6 +12,7 @@
 
 #include "EventsReceiver.h"
 #include "CIntObject.h"
+#include "CursorHandler.h"
 #include "FramerateManager.h"
 #include "GameEngine.h"
 #include "MouseButton.h"
@@ -200,8 +201,22 @@ std::vector<EShortcut> EventDispatcher::translateControllerShortcuts(std::vector
 {
 	for(auto receiver : keyinterested)
 		if(receiver->translateControllerShortcuts(shortcuts))
-			break;
+			return shortcuts;
+
+	// A presses what the cursor points at, as on a console; with nothing there it keeps its shortcuts, e.g. accepting a dialog
+	if(vstd::contains(shortcuts, EShortcut::GLOBAL_ACCEPT) && !vstd::contains(shortcuts, EShortcut::MOUSE_LEFT)
+		&& ENGINE->cursor().isShowing() && isClickableAtCursor())
+		shortcuts = {EShortcut::MOUSE_LEFT};
 	return shortcuts;
+}
+
+bool EventDispatcher::isClickableAtCursor() const
+{
+	const Point cursor = ENGINE->getCursorPosition();
+	return std::any_of(lclickable.begin(), lclickable.end(), [&cursor](AEventsReceiver * receiver)
+	{
+		return receiver->receiveEvent(cursor, AEventsReceiver::LCLICK) && !dynamic_cast<WindowBase *>(receiver);
+	});
 }
 
 void EventDispatcher::dispatchShortcutPressed(const std::vector<EShortcut> & shortcutsVector)
@@ -482,6 +497,9 @@ void EventDispatcher::dispatchTextEditing(const std::string & text)
 
 void EventDispatcher::dispatchInputModeChanged(const InputMode & modi)
 {
+	// buttons show controller prompts only while a controller is in use
+	ENGINE->windows().totalRedraw();
+
 	for(auto it : inputModeChangeInterested)
 	{
 		it->inputModeChanged(modi);

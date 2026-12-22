@@ -171,6 +171,7 @@ public:
 	Point getPivotOffset();
 
 	void render();
+	bool isShowing() const;
 	/// Grows whenever the cursor drawn into the frame changes, see ICursor::getChangeCount
 	uint32_t getChangeCount() const;
 	void update();

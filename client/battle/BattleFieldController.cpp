@@ -287,14 +287,27 @@ void BattleFieldController::moveControllerFocus()
 			selected = index;
 		}
 	}
+	const auto direction = static_cast<BattleHex::EDir>(selected);
 	try
 	{
-		focusHex(hoveredHex.cloneInDirection(static_cast<BattleHex::EDir>(selected)));
+		focusHex(hoveredHex.cloneInDirection(direction));
 	}
 	catch(const std::out_of_range &)
 	{
 		// Display-only side columns are selectable, but navigation must not wrap between rows.
+		// Below the bottom row are the buttons of the battle window, which only the cursor reaches
+		if(direction == BattleHex::BOTTOM_LEFT || direction == BattleHex::BOTTOM_RIGHT)
+			enterCursorModeAtButtons(hexPositionAbsolute(hoveredHex).center().x);
 	}
+}
+
+void BattleFieldController::enterCursorModeAtButtons(int x)
+{
+	ENGINE->input().cancelControllerInput();
+	nativeController = false;
+	inputModeChanged(ENGINE->input().getCurrentInputMode());
+	// straight below the hex that had the focus
+	ENGINE->input().setCursorPosition(Point(x, pos.y + pos.h + 20));
 }
 
 void BattleFieldController::moveControllerUnitFocus()
@@ -1158,12 +1171,18 @@ void BattleFieldController::showControllerPrompts(Canvas & canvas)
 	{
 		const auto text = LIBRARY->generaltexth->translate("vcmi.controllerPrompt.cursorMode");
 		const auto font = ENGINE->renderHandler().loadFont(FONT_MEDIUM);
-		const int width = static_cast<int>(font->getStringWidth(text)) + 16;
-		const int height = static_cast<int>(font->getLineHeight()) + 8;
+		// the button that returns to hex navigation
+		const auto glyph = ControllerPrompt::resolveBadge(ENGINE->input().getActiveControllerPromptFamily(),
+			ENGINE->shortcuts().getJoystickButtonBindings(EShortcut::BATTLE_TOGGLE_CURSOR_MODE), ControllerPrompt::State::NORMAL);
+		const int glyphWidth = glyph ? glyph->source.w + 6 : 0;
+		const int width = static_cast<int>(font->getStringWidth(text)) + 16 + glyphWidth;
+		const int height = std::max(static_cast<int>(font->getLineHeight()), glyph ? glyph->source.h : 0) + 8;
 		const Rect indicator(available.center().x - width / 2, available.y + 8, width, height);
 		canvas.drawColorBlended(indicator, ColorRGBA(45, 28, 16, 190));
 		canvas.drawBorder(indicator, ColorRGBA(198, 164, 104), 1);
-		canvas.drawText(indicator.center(), FONT_MEDIUM, Colors::WHITE, ETextAlignment::CENTER, text);
+		if(glyph)
+			promptRenderer.draw(canvas, *glyph, Point(indicator.x + 8, indicator.center().y - glyph->source.h / 2));
+		canvas.drawText(indicator.center() + Point(glyphWidth / 2, 0), FONT_MEDIUM, Colors::WHITE, ETextAlignment::CENTER, text);
 		return;
 	}
 	if(!owner.stacksController->getActiveStack() || !hoveredHex.isValid())

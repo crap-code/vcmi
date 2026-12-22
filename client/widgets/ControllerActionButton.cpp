@@ -90,6 +90,7 @@ CControllerActionButton::CControllerActionButton(Point position, const Animation
 	, mouseImage(image)
 	, mouseImagePlayerColored(playerColoredButton)
 {
+	showsControllerPrompt = false;
 }
 
 Point CControllerActionButton::absolutePosition(const Point & relativePosition) const

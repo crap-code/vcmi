@@ -80,6 +80,8 @@ public:
 
 	bool dispatchControllerAxis(const std::vector<EShortcut> & axes, double value);
 	std::vector<EShortcut> translateControllerShortcuts(std::vector<EShortcut> shortcuts);
+	/// Whether a left click at the cursor would reach an element other than a window background
+	bool isClickableAtCursor() const;
 
 	/// Key events (to get keyname of pressed key)
 	void dispatchKeyPressed(const std::string & keyName);

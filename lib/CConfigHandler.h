@@ -39,6 +39,8 @@ class DLL_LINKAGE SettingsStorage
 
 	std::set<SettingsListener*> listeners;
 	JsonNode config;
+	/// Values shipped with the game. A storage without a schema saves only what differs from them
+	JsonNode defaults;
 
 	std::string dataFilename;
 	JsonNode schema;

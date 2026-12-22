@@ -335,6 +335,7 @@
 		"battleCastSpell" : "righttrigger",
 		
 		"adventureEndTurn" : "back",
+		"battleAutocombat" : "dpleft",
 		"battleAutocombatEnd" : [],
 		
 		"globalOptions" : "start",
@@ -352,11 +353,17 @@
 		"battleConsoleDown" : "dpdown",
 		"recruitmentMin" : "dpdown",
 		
+		// Switch build: the quest log and moving along the path had no controller button; scenario
+		// information stays in the adventure options, the thieves' guild in the tavern of a town
 		"moveLeft" : "dpleft",
-		"adventureViewScenario" : "dpleft",
+		"adventureQuestLog" : "dpleft",
 
 		"moveRight" : "dpright",
-		"adventureThievesGuild" : "dpright",
+		"adventureMoveHero" : "dpright",
+		"battleOpenActiveUnit" : "dpright",
+
+		"movePageUp" : "lefttrigger",
+		"movePageDown" : "righttrigger",
 		
 		"adventureToggleMapLevel" : "leftstick",
 		"battleToggleHeroesStats" : "leftstick",

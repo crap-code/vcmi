@@ -64,8 +64,64 @@ std::optional<Glyph> resolve(Family family, const std::vector<std::string> & bin
 	return result;
 }
 
+std::optional<Glyph> resolveBadge(Family family, const std::vector<std::string> & bindings, State state)
+{
+	if(family == Family::UNKNOWN || bindings.empty())
+		return std::nullopt;
+
+	// of several buttons, the first one, as there is room for one
+	const auto & binding = bindings.front();
+	if(binding.size() == 1)
+		return resolve(family, {binding}, state);
+
+	Glyph result;
+	result.state = state;
+	if(binding.rfind("dp", 0) == 0)
+	{
+		result.dpad = binding.substr(2);
+		result.source = Rect(0, 0, 15, 15);
+		return result;
+	}
+
+	static const std::map<std::string, std::string> labels = {
+		{"leftshoulder", "L"}, {"rightshoulder", "R"}, {"lefttrigger", "ZL"}, {"righttrigger", "ZR"},
+		{"back", "-"}, {"start", "+"}, {"leftstick", "LS"}, {"rightstick", "RS"}};
+	const auto label = labels.find(binding);
+	if(label == labels.end())
+		return std::nullopt;
+	result.label = label->second;
+	const auto font = ENGINE->renderHandler().loadFont(FONT_TINY);
+	result.source = Rect(0, 0, std::max(15, static_cast<int>(font->getStringWidth(result.label)) + 6),
+		static_cast<int>(font->getLineHeight()) + 4);
+	return result;
+}
+
 void Renderer::draw(Canvas & canvas, const Glyph & glyph, const Point & position)
 {
+	if(!glyph.dpad.empty() || (glyph.image.empty() && glyph.source.h < 20))
+	{
+		const Rect area(position, glyph.source.dimensions());
+		const ColorRGBA border(91, 64, 37);
+		const ColorRGBA dark = glyph.state == State::DISABLED ? ColorRGBA(115, 105, 92) : ColorRGBA(58, 40, 20);
+		canvas.drawColor(area, glyph.state == State::PRESSED ? ColorRGBA(208, 186, 134) : ColorRGBA(233, 217, 174));
+		canvas.drawBorder(area, border);
+		if(glyph.dpad.empty())
+		{
+			canvas.drawText(area.center(), FONT_TINY, dark, ETextAlignment::CENTER, glyph.label);
+			return;
+		}
+		// a cross of 3x3 cells, with the arm of this direction in red
+		const Point cell = area.topLeft() + Point(3, 3);
+		const std::map<std::string, Point> arms = {{"up", {1, 0}}, {"down", {1, 2}}, {"left", {0, 1}}, {"right", {2, 1}}};
+		canvas.drawColor(Rect(cell + Point(3, 0), Point(3, 9)), dark);
+		canvas.drawColor(Rect(cell + Point(0, 3), Point(9, 3)), dark);
+		const auto arm = arms.find(glyph.dpad);
+		if(arm != arms.end())
+			canvas.drawColor(Rect(cell + arm->second * 3, Point(3, 3)),
+				glyph.state == State::DISABLED ? ColorRGBA(190, 140, 130) : ColorRGBA(200, 30, 30));
+		return;
+	}
+
 	const ColorRGBA foreground = glyph.state == State::DISABLED ? ColorRGBA(115, 105, 92) : ColorRGBA(58, 40, 20);
 	if(!glyph.image.empty())
 	{

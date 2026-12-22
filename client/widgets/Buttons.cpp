@@ -20,6 +20,7 @@
 #include "../GameInstance.h"
 #include "../gui/MouseButton.h"
 #include "../gui/Shortcut.h"
+#include "../gui/ShortcutHandler.h"
 #include "../gui/InterfaceObjectConfigurable.h"
 #include "media/ISoundPlayer.h"
 #include "../windows/InfoWindows.h"
@@ -408,6 +409,32 @@ void CButton::showAll(Canvas & to)
 		to.drawBorder(pos, *highlightedBorderColor);
 		to.drawBorder(Rect(pos.topLeft() + Point(1,1), pos.dimensions() - Point(1,1)), *highlightedBorderColor);
 	}
+
+	showControllerPrompt(to);
+}
+
+void CButton::showControllerPrompt(Canvas & to)
+{
+	if(!showsControllerPrompt || assignedKey == EShortcut::NONE || ENGINE->input().getCurrentInputMode() != InputMode::CONTROLLER)
+		return;
+
+	const auto bindings = ENGINE->shortcuts().getJoystickButtonBindings(assignedKey);
+	// A accepts and B goes back everywhere, so only the other buttons need a hint
+	if(bindings.empty() || bindings.front() == "a" || bindings.front() == "b")
+		return;
+
+	auto state = ControllerPrompt::State::NORMAL;
+	if(getState() == EButtonState::BLOCKED)
+		state = ControllerPrompt::State::DISABLED;
+	else if(getState() == EButtonState::PRESSED)
+		state = ControllerPrompt::State::PRESSED;
+
+	const auto glyph = ControllerPrompt::resolveBadge(ENGINE->input().getActiveControllerPromptFamily(), bindings, state);
+	if(!glyph)
+		return;
+
+	// on the bottom right corner, inside of the button so that buttons next to it stay readable
+	promptRenderer.draw(to, *glyph, pos.bottomRight() - glyph->source.dimensions());
 }
 
 std::pair<std::string, std::string> CButton::tooltip()

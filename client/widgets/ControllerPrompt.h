@@ -25,10 +25,15 @@ struct Glyph
 	std::string label;
 	Rect source;
 	State state = State::NORMAL;
+	/// For a D-pad button: its direction, drawn as a cross with that arm highlighted
+	std::string dpad;
 };
 
 /// Uses actual binding names, including explicit remaps and Nintendo face labels.
 std::optional<Glyph> resolve(Family family, const std::vector<std::string> & bindings, State state);
+
+/// Small variant for the corner of a button: a face button, a D-pad cross or a short label such as ZR or +
+std::optional<Glyph> resolveBadge(Family family, const std::vector<std::string> & bindings, State state);
 
 class Renderer
 {
