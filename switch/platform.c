@@ -13,6 +13,10 @@
 #include <switch.h>
 #include <unistd.h>
 
+/// Exit to the HOME menu: oneTBB worker threads still run at exit, and the homebrew loader
+/// crashes if it gets control back while thread stacks are mapped
+u32 __nx_applet_exit_mode = 1;
+
 /// Called by libnx before main()
 void userAppInit(void)
 {
