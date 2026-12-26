@@ -14,16 +14,13 @@
 	#include <sys/time.h>
 	#include <sys/resource.h>
 	#define TO_MS_DIVISOR (1000)
+#elif defined(VCMI_SWITCH)
+	// CLOCKS_PER_SEC is 100 in newlib, and std::clock() does not advance in the Eden emulator
+	#include <chrono>
+	#define TO_MS_DIVISOR (1000)
 #else
 	#include <ctime>
-	// devkitA64 newlib on Switch: CLOCKS_PER_SEC is 100, and CLOCKS_PER_SEC / 1000 is a
-	// division by zero that GCC compiles into a trap. Scale clock() up to milliseconds
-	// there. Not an #if: glibc's CLOCKS_PER_SEC is a cast the preprocessor cannot evaluate.
-	#define TO_MS_DIVISOR (CLOCKS_PER_SEC >= 1000 ? CLOCKS_PER_SEC / 1000 : 1)
-	#define VCMI_CLOCK_SCALE (CLOCKS_PER_SEC >= 1000 ? 1 : 1000 / CLOCKS_PER_SEC)
-#endif
-#ifndef VCMI_CLOCK_SCALE
-	#define VCMI_CLOCK_SCALE (1)
+	#define TO_MS_DIVISOR (CLOCKS_PER_SEC / 1000)
 #endif
 
 class CStopWatch
@@ -66,8 +63,10 @@ private:
 		struct rusage usage;
 		getrusage(RUSAGE_SELF, &usage);
 		return static_cast<si64>(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000000 + usage.ru_utime.tv_usec + usage.ru_stime.tv_usec;
+	#elif defined(VCMI_SWITCH)
+		return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 	#else
-		return static_cast<si64>(std::clock()) * VCMI_CLOCK_SCALE;
+		return std::clock();
 	#endif
 	}
 };
