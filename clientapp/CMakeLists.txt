@@ -128,7 +128,7 @@ elseif(NINTENDO_SWITCH)
 		COMMAND ${CMAKE_COMMAND} --install "${CMAKE_BINARY_DIR}" --prefix "${romfsDir}"
 	)
 	nx_generate_nacp(OUTPUT vcmiclient.nacp NAME "VCMI" AUTHOR "VCMI Team" VERSION "${VCMI_VERSION_STRING}")
-	nx_create_nro(vcmiclient NACP vcmiclient.nacp ROMFS "${romfsDir}")
+	nx_create_nro(vcmiclient ICON "${CMAKE_SOURCE_DIR}/switch/icon.jpg" NACP vcmiclient.nacp ROMFS "${romfsDir}")
 elseif(NOT ANDROID)
 	install(TARGETS vcmiclient DESTINATION ${BIN_DIR})
 endif()
