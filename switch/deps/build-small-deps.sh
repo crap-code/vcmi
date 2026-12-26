@@ -4,7 +4,7 @@
 #                 luascript needs the 5.2+ API, so 5.4 rather than 5.1)
 #   - libsquish  (DXT/S3TC codec, pure C++, no OS deps)
 # Installs static libs + headers into the devkitPro portlibs/switch prefix that the
-# Switch CMake toolchain already searches. Run inside msys2 login bash.
+# Switch CMake toolchain already searches.
 set -euo pipefail
 
 : "${DEVKITPRO:=/opt/devkitpro}"
@@ -27,7 +27,7 @@ echo "############ Lua 5.4.7 ############"
 # only the 5.1-only setfenv path is compiled out, as intended).
 mkdir -p "$SRCROOT"; cd "$SRCROOT"
 [ -f "lua-$LUA_VER.tar.gz" ] || curl -L --retry 3 -o "lua-$LUA_VER.tar.gz" "https://www.lua.org/ftp/lua-$LUA_VER.tar.gz"
-[ -d "lua-$LUA_VER" ] || tar xzf "lua-$LUA_VER.tar.gz"
+[ -d "lua-$LUA_VER" ] || tar --no-same-owner -xzf "lua-$LUA_VER.tar.gz"
 cd "lua-$LUA_VER/src"
 # Build the Lua core + lib as a static archive for aarch64. Generic C config
 # (no LUA_USE_*), which is correct for newlib.
@@ -57,7 +57,7 @@ echo "Lua installed: $(ls -l $PREFIX/lib/liblua.a)"
 echo "############ libsquish ############"
 cd "$SRCROOT"
 [ -f "libsquish-$SQUISH_VER.tgz" ] || curl -L --retry 3 -o "libsquish-$SQUISH_VER.tgz" "https://downloads.sourceforge.net/libsquish/libsquish-$SQUISH_VER.tgz"
-[ -d "libsquish-$SQUISH_VER" ] || { mkdir -p "libsquish-$SQUISH_VER"; tar xzf "libsquish-$SQUISH_VER.tgz" -C "libsquish-$SQUISH_VER"; }
+[ -d "libsquish-$SQUISH_VER" ] || { mkdir -p "libsquish-$SQUISH_VER"; tar --no-same-owner -xzf "libsquish-$SQUISH_VER.tgz" -C "libsquish-$SQUISH_VER"; }
 cd "libsquish-$SQUISH_VER"
 rm -f ./*.o
 SQUISH_SRC="alpha clusterfit colourblock colourfit colourset maths rangefit singlecolourfit squish"

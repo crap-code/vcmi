@@ -1,6 +1,6 @@
 # VCMI CMake toolchain for Nintendo Switch (devkitA64 + libnx, aarch64).
 #
-# Usage (inside the devkitPro msys2 environment, so that DEVKITPRO is set):
+# Usage (with the DEVKITPRO environment variable set):
 #   cmake -G Ninja -B build/switch \
 #         -DCMAKE_TOOLCHAIN_FILE=cmake_modules/Toolchain_switch.cmake \
 #         -DCMAKE_BUILD_TYPE=Release
@@ -17,7 +17,7 @@ if(NOT DEFINED DEVKITPRO)
 	else()
 		message(FATAL_ERROR
 			"DEVKITPRO is not set. Configure VCMI for Switch from within the "
-			"devkitPro msys2 shell (where DEVKITPRO=/opt/devkitpro), or pass "
+			"devkitPro environment (where DEVKITPRO=/opt/devkitpro), or pass "
 			"-DDEVKITPRO=<path> on the command line.")
 	endif()
 endif()

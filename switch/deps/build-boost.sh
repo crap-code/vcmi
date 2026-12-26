@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cross-compile the Boost libraries VCMI needs for Nintendo Switch (devkitA64 + libnx).
-# MUST be run inside the msys2 login environment (bash.exe -lc) so that
+# Run where the devkitPro toolchain is installed (on Windows, in its msys2 shell), so that
 # DEVKITPRO=/opt/devkitpro and the devkitPro mounts resolve correctly.
 #
 # Strategy: use the Boost CMake superproject to compile only the required compiled
@@ -27,7 +27,7 @@ if [ ! -f "boost-$BOOST_VER-cmake.tar.gz" ]; then
   curl -L --retry 3 -o "boost-$BOOST_VER-cmake.tar.gz" \
     "https://github.com/boostorg/boost/releases/download/boost-$BOOST_VER/boost-$BOOST_VER-cmake.tar.gz"
 fi
-[ -f "$CMAKESRC/CMakeLists.txt" ] || tar xzf "boost-$BOOST_VER-cmake.tar.gz"
+[ -f "$CMAKESRC/CMakeLists.txt" ] || tar --no-same-owner -xzf "boost-$BOOST_VER-cmake.tar.gz"
 ls "$CMAKESRC/CMakeLists.txt" && echo "superproject root present"
 
 echo "==== [1a/5] Patch boost/config/user.hpp: capability macros for newlib/libnx ===="

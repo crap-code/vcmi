@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Configure & build VCMI for Nintendo Switch (devkitA64 + libnx).
-# Run inside the devkitPro msys2 login shell:
-#   /c/msys64/usr/bin/bash.exe -lc 'bash .../switch/build-vcmi-switch.sh'
+# Run where the devkitPro toolchain is installed, see docs/developers/Building_Switch.md:
+#   bash switch/build-vcmi-switch.sh [build directory] [CMake arguments...]
 #
 # Prerequisites (all produced by the scripts in switch/deps/):
 #   - Boost, libiconv, Lua 5.4, libsquish installed into $DEVKITPRO/portlibs/switch

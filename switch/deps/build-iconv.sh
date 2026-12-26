@@ -3,7 +3,6 @@
 # newlib ships <iconv.h> but no iconv symbols, and VCMI's find_package(Iconv REQUIRED)
 # needs a real implementation for Heroes III text codepage conversion (CP1250/1251/...).
 # Installs libiconv.a + libcharset.a + libiconv's iconv.h into portlibs/switch.
-# Run inside msys2 login bash.
 set -euo pipefail
 
 : "${DEVKITPRO:=/opt/devkitpro}"
@@ -20,7 +19,7 @@ if [ ! -f "libiconv-$VER.tar.gz" ]; then
   echo "Downloading libiconv-$VER..."
   curl -L --retry 3 -o "libiconv-$VER.tar.gz" "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-$VER.tar.gz"
 fi
-[ -d "libiconv-$VER" ] || tar xzf "libiconv-$VER.tar.gz"
+[ -d "libiconv-$VER" ] || tar --no-same-owner -xzf "libiconv-$VER.tar.gz"
 cd "libiconv-$VER"
 
 # Patch: libiconv's loop_wchar.h carries a legacy K&R declaration
