@@ -7,6 +7,8 @@
  */
 #include <net/if.h>
 #include <errno.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <signal.h>
 #include <unistd.h>
@@ -46,6 +48,29 @@ int pause(void)
 {
 	errno = ENOSYS;
 	return -1;
+}
+
+/*
+ * Read ends returned by pipe() below are read with recv(). Emulators such as Eden stub the
+ * read command of the socket service: it returns 0, asio takes that for a closed pipe and
+ * recreates it on each wakeup. read() is wrapped by the linker, see clientapp/CMakeLists.txt.
+ */
+#define MAX_PIPE_FD 1024
+static atomic_bool g_pipeReadEnd[MAX_PIPE_FD];
+
+ssize_t __real_read(int fd, void *buffer, size_t size);
+
+ssize_t __wrap_read(int fd, void *buffer, size_t size)
+{
+	if(fd >= 0 && fd < MAX_PIPE_FD && atomic_load(&g_pipeReadEnd[fd]))
+	{
+		ssize_t result = recv(fd, buffer, size, 0);
+		if(result >= 0 || errno != ENOTSOCK)
+			return result;
+		/* the pipe was closed and its descriptor now belongs to a file */
+		atomic_store(&g_pipeReadEnd[fd], false);
+	}
+	return __real_read(fd, buffer, size);
 }
 
 /*
@@ -107,6 +132,8 @@ int pipe(int fildes[2])
 	close(listener);
 	fildes[0] = acceptor;  /* read end  */
 	fildes[1] = connector; /* write end */
+	if(acceptor < MAX_PIPE_FD)
+		atomic_store(&g_pipeReadEnd[acceptor], true);
 	return 0;
 
 fail:
