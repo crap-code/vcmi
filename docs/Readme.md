@@ -38,6 +38,7 @@ Please see corresponding installation guide articles for details for your platfo
 - [Linux](players/Installation_Linux.md)
 - [Android](players/Installation_Android.md)
 - [iOS](players/Installation_iOS.md)
+- [Nintendo Switch](players/Installation_Switch.md)
 
 See also installation guide for [Heroes Chronicles](players/Heroes_Chronicles.md).
 
@@ -83,6 +84,7 @@ Development environment setup instructions:
 - [Building VCMI for iOS](developers/Building_iOS.md)
 - [Building VCMI for Linux](developers/Building_Linux.md)
 - [Building VCMI for macOS](developers/Building_macOS.md)
+- [Building VCMI for Nintendo Switch](developers/Building_Switch.md)
 - [Building VCMI for Windows](developers/Building_Windows.md)
 - [Conan](developers/Conan.md)
 

@@ -38,6 +38,22 @@
             "generator": "Ninja"
         },
         {
+            "name": "switch-release",
+            "displayName": "Nintendo Switch",
+            "description": "VCMI Nintendo Switch homebrew",
+            "inherits": "default-release",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "$env{DEVKITPRO}/cmake/Switch.cmake",
+                "CMAKE_BUILD_TYPE": "Release",
+                "DATA_DIR": ".",
+                "ENABLE_STATIC_LIBS": "ON",
+                "ENABLE_LAUNCHER": "OFF",
+                "ENABLE_EDITOR": "OFF",
+                "ENABLE_MMAI": "OFF",
+                "ENABLE_STRICT_COMPILATION": "OFF"
+            }
+        },
+        {
             "name" : "linux-release",
             "inherits" : "default-release",
             "hidden": true,

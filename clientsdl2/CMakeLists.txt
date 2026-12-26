@@ -121,6 +121,13 @@ target_link_libraries(vcmisdl2 PUBLIC
 		vcmiclientcommon vcmi SDL2::SDL2 SDL2::Image SDL2::Mixer SDL2::TTF libsquish::libsquish
 )
 
+if(NINTENDO_SWITCH)
+	# Static libraries: also link the libraries that SDL and FFmpeg depend on
+	find_package(PkgConfig REQUIRED)
+	pkg_check_modules(SWITCH_LIBS REQUIRED IMPORTED_TARGET SDL2_image SDL2_mixer SDL2_ttf libavformat libswscale)
+	target_link_libraries(vcmisdl2 PUBLIC PkgConfig::SWITCH_LIBS)
+endif()
+
 if(ENABLE_VIDEO)
 	target_compile_definitions(vcmisdl2 PRIVATE ENABLE_VIDEO)
 	target_link_libraries(vcmisdl2 PRIVATE

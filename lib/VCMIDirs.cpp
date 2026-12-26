@@ -413,6 +413,26 @@ void VCMIDirsAndroid::init()
 	IVCMIDirsUNIX::init();
 }
 
+#elif defined(VCMI_SWITCH)
+class VCMIDirsSwitch : public IVCMIDirsUNIX
+{
+public:
+	bfs::path binaryPath() const override;
+	bfs::path userDataPath() const override;
+	bfs::path userCachePath() const override;
+	bfs::path userConfigPath() const override;
+
+	std::vector<bfs::path> dataPaths() const override;
+};
+
+// Paths without a device name are on the SD card, romfs is a part of the executable
+bfs::path VCMIDirsSwitch::binaryPath() const { return "romfs:/"; }
+bfs::path VCMIDirsSwitch::userDataPath() const { return "/switch/vcmi"; }
+bfs::path VCMIDirsSwitch::userCachePath() const { return "/switch/vcmi-cache"; }
+bfs::path VCMIDirsSwitch::userConfigPath() const { return userDataPath() / "config"; }
+
+std::vector<bfs::path> VCMIDirsSwitch::dataPaths() const { return { binaryPath() }; }
+
 #elif defined(VCMI_PORTMASTER)
 class VCMIDirsPM : public IVCMIDirsUNIX
 {
@@ -590,6 +610,8 @@ namespace VCMIDirs
 			static VCMIDirsWIN32 singleton;
 		#elif defined(VCMI_ANDROID)
 			static VCMIDirsAndroid singleton;
+		#elif defined(VCMI_SWITCH)
+			static VCMIDirsSwitch singleton;
 		#elif defined(VCMI_PORTMASTER)
 			static VCMIDirsPM singleton;
 		#elif defined(VCMI_XDG)

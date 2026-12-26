@@ -14,6 +14,10 @@
 	#include <sys/time.h>
 	#include <sys/resource.h>
 	#define TO_MS_DIVISOR (1000)
+#elif defined(VCMI_SWITCH)
+	// CLOCKS_PER_SEC is 100 in newlib
+	#include <chrono>
+	#define TO_MS_DIVISOR (1000)
 #else
 	#include <ctime>
 	#define TO_MS_DIVISOR (CLOCKS_PER_SEC / 1000)
@@ -59,6 +63,8 @@ private:
 		struct rusage usage;
 		getrusage(RUSAGE_SELF, &usage);
 		return static_cast<si64>(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1000000 + usage.ru_utime.tv_usec + usage.ru_stime.tv_usec;
+	#elif defined(VCMI_SWITCH)
+		return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 	#else
 		return std::clock();
 	#endif

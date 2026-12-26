@@ -117,12 +117,24 @@ if(IOS)
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 	)
 	install(TARGETS vcmiclient DESTINATION Payload COMPONENT app) # for ipa generation with cpack
+elseif(NINTENDO_SWITCH)
+	target_sources(vcmiclient PRIVATE "${CMAKE_SOURCE_DIR}/switch/platform.c")
+	target_link_options(vcmiclient PRIVATE "-Wl,--wrap=pthread_create")
+
+	# Game files are a part of the executable
+	set(romfsDir "${CMAKE_BINARY_DIR}/romfs")
+	file(MAKE_DIRECTORY "${romfsDir}")
+	add_custom_command(TARGET vcmiclient POST_BUILD
+		COMMAND ${CMAKE_COMMAND} --install "${CMAKE_BINARY_DIR}" --prefix "${romfsDir}"
+	)
+	nx_generate_nacp(OUTPUT vcmiclient.nacp NAME "VCMI" AUTHOR "VCMI Team" VERSION "${VCMI_VERSION_STRING}")
+	nx_create_nro(vcmiclient NACP vcmiclient.nacp ROMFS "${romfsDir}")
 elseif(NOT ANDROID)
 	install(TARGETS vcmiclient DESTINATION ${BIN_DIR})
 endif()
 
 #install icons and desktop file on Linux
-if(NOT WIN32 AND NOT APPLE AND NOT ANDROID)
+if(NOT WIN32 AND NOT APPLE AND NOT ANDROID AND NOT NINTENDO_SWITCH)
 	foreach(iconSize 16 22 32 48 64 128 256 512 1024 2048)
 		install(FILES "icons/vcmiclient.${iconSize}x${iconSize}.png"
 			DESTINATION "share/icons/hicolor/${iconSize}x${iconSize}/apps"

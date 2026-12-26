@@ -53,6 +53,9 @@ static_assert(sizeof(bool) == 1, "Bool needs to be 1 byte in size.");
 #  define VCMI_UNIX
 #  define VCMI_XDG
 #  define VCMI_HURD
+#elif defined(__SWITCH__)
+#  define VCMI_UNIX
+#  define VCMI_SWITCH
 #elif defined(__APPLE__) && defined(__MACH__)
 #  define VCMI_UNIX
 #  define VCMI_APPLE
@@ -71,7 +74,7 @@ static_assert(sizeof(bool) == 1, "Bool needs to be 1 byte in size.");
 #  error "This platform isn't supported"
 #endif
 
-#if defined(VCMI_ANDROID) || defined(VCMI_IOS)
+#if defined(VCMI_ANDROID) || defined(VCMI_IOS) || defined(VCMI_SWITCH)
 #define VCMI_MOBILE
 #endif
 

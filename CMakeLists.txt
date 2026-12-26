@@ -116,7 +116,7 @@ endif()
 
 include(CMakeDependentOption)
 
-if(IOS OR ANDROID)
+if(IOS OR ANDROID OR NINTENDO_SWITCH)
 	set(ENABLE_MONOLITHIC_INSTALL OFF)
 	set(ENABLE_SINGLE_APP_BUILD ON)
 	option(ENABLE_EDITOR "Enable compilation of map editor" ON)
@@ -418,6 +418,13 @@ endif()
 
 if(ENABLE_TEMPLATE_EDITOR)
 	add_definitions(-DENABLE_TEMPLATE_EDITOR)
+endif()
+
+if(NINTENDO_SWITCH)
+	# Boost and oneTBB do not detect newlib as a Unix system
+	add_compile_definitions(__unix__ __unix)
+	# Boost features that need what newlib does not have
+	add_compile_definitions(BOOST_ASIO_DISABLE_SERIAL_PORT BOOST_STACKTRACE_USE_NOOP ESHUTDOWN=EPIPE)
 endif()
 
 if(ENABLE_SINGLE_APP_BUILD)
@@ -938,8 +945,8 @@ else()
 	endif()
 endif()
 
-# that script is useless for Windows / iOS / Android
-if(NOT WIN32 AND NOT IOS AND NOT ANDROID AND NOT ENABLE_MINIMAL_LIB)
+# that script is useless for Windows / iOS / Android / Nintendo Switch
+if(NOT WIN32 AND NOT IOS AND NOT ANDROID AND NOT NINTENDO_SWITCH AND NOT ENABLE_MINIMAL_LIB)
 	install(FILES vcmibuilder DESTINATION ${BIN_DIR} PERMISSIONS
 		OWNER_WRITE OWNER_READ OWNER_EXECUTE
 					GROUP_READ GROUP_EXECUTE

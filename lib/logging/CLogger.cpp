@@ -334,7 +334,7 @@ EConsoleTextColor CColorMapping::getColorFor(const CLoggerDomain & domain, ELogL
 }
 
 CLogConsoleTarget::CLogConsoleTarget(CConsoleHandler * console) :
-#if !defined(VCMI_MOBILE)
+#if !defined(VCMI_ANDROID) && !defined(VCMI_IOS)
 	console(console),
 #endif
 	threshold(ELogLevel::INFO), coloredOutputEnabled(true)

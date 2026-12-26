@@ -185,7 +185,7 @@ public:
 	void write(const LogRecord & record) override;
 
 private:
-#if !defined(VCMI_MOBILE)
+#if !defined(VCMI_ANDROID) && !defined(VCMI_IOS)
 	CConsoleHandler * console;
 #endif
 	ELogLevel::ELogLevel threshold;

@@ -30,10 +30,12 @@ std::unique_ptr<ICursor> CursorHandler::createCursor()
 		return std::make_unique<CursorSoftware>();
 #endif
 
+#ifndef VCMI_SWITCH // no system cursor
 	if (settings["video"]["cursor"].String() == "hardware")
 		return std::make_unique<CursorHardware>();
 
 	assert(settings["video"]["cursor"].String() == "software");
+#endif
 	return std::make_unique<CursorSoftware>();
 }
 

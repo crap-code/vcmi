@@ -546,6 +546,11 @@ SDL_Window * ScreenHandler::createWindow()
 #ifdef VCMI_ANDROID
 	return createWindowImpl(Point(), SDL_WINDOW_RESIZABLE, false);
 #endif
+
+#ifdef VCMI_SWITCH
+	// resizable: the resolution changes when the console is docked or undocked
+	return createWindowImpl(Point(), SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_RESIZABLE, false);
+#endif
 }
 
 bool ScreenHandler::onScreenResize(bool keepWindowResolution)
