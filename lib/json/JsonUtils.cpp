@@ -47,6 +47,9 @@ static JsonNode getDefaultValue(const JsonNode & schema, std::string fieldName)
 #elif defined(VCMI_WINDOWS)
 	if (!fieldProps["defaultWindows"].isNull())
 		return fieldProps["defaultWindows"];
+#elif defined(VCMI_SWITCH)
+	if (!fieldProps["defaultSwitch"].isNull())
+		return fieldProps["defaultSwitch"];
 #endif
 
 #if !defined(VCMI_MOBILE)

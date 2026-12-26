@@ -705,6 +705,7 @@
 				"loggers" : {
 					"type" : "array",
 					"default" : [ { "domain" : "global", "level" : "trace" }, { "domain" : "rng", "level" : "info" }, { "domain" : "rmg", "level" : "info" } ],
+					"defaultSwitch" : [ { "domain" : "global", "level" : "info" } ], // writing to the SD card is slow
 					"items" : {
 						"type" : "object",
 						"additionalProperties" : false,

@@ -513,6 +513,7 @@ JsonValidator::TValidatorMap createCommonFields()
 	ret["defaultIOS"] = emptyCheck;
 	ret["defaultAndroid"] = emptyCheck;
 	ret["defaultWindows"] = emptyCheck;
+	ret["defaultSwitch"] = emptyCheck;
 	ret["description"] = emptyCheck;
 	ret["definitions"] = emptyCheck;
 
